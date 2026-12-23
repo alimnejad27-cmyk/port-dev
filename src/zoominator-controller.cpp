@@ -1,6 +1,5 @@
 /* Core: lifecycle, zoom state machine, per-frame tick and the zoom transform. */
 
-#include "light-sweep-filter.hpp"
 #include "zoominator-internal.hpp"
 #include "edge-zone.hpp"
 #include "zoominator-hud.hpp"
@@ -408,7 +407,6 @@ void ZoominatorController::initialize()
 	tickCallbackAdded = true;
 	frameTimer.start();
 	registerCountdownHotkey();
-	zoominator_sweep::startHotkey();
 	zoominator_caret::start();
 	QTimer::singleShot(1500, this, [this]() {
 		installHooks();
@@ -437,7 +435,6 @@ void ZoominatorController::shutdown()
 	frameTimer.stop();
 	hudTimer.stop();
 	unregisterCountdownHotkey();
-	zoominator_sweep::stopHotkey();
 	if (hud) {
 		delete hud;
 		hud = nullptr;
