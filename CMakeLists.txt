@@ -60,6 +60,8 @@ target_sources(
     src/focus-blur-filter.hpp
     src/dim-mask-filter.cpp
     src/dim-mask-filter.hpp
+    src/split-transition.cpp
+    src/split-transition.hpp
     src/tilt-filter.cpp
     src/tilt-filter.hpp
     src/plugin-main.cpp
