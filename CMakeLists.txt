@@ -75,8 +75,6 @@ target_sources(
     src/zoominator-countdown.cpp
     src/zoominator-countdown.hpp
     src/cam-ring-filter.cpp
-    src/light-sweep-filter.cpp
-    src/light-sweep-filter.hpp
     src/zoominator-camring.cpp
     src/zoominator-hotkeys.cpp
     src/zoominator-hud.cpp
