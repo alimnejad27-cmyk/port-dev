@@ -1,0 +1,76 @@
+// Zoominator 3D tilt: shows the source as a flat sheet turned in 3D (perspective).
+// Rotation is around the pivot (the screen point under the middle of the canvas); the camera looks straight at the screen plane.
+
+uniform float4x4 ViewProj;
+uniform texture2d image;
+
+uniform float2 sheet_origin; // top-left of the flat screen on the canvas, canvas pixels
+uniform float2 sheet_size;   // size of the flat screen on the canvas, canvas pixels
+uniform float2 pivot;        // canvas pixel the screen turns about (stays where it is)
+uniform float2 angles;       // x = rotation around the vertical axis, y = around the horizontal axis (radians)
+uniform float dist_px;       // camera distance in canvas pixels
+uniform float overscan;      // how much larger than the source the drawn sheet is on every side (fraction of its size); 0 = exactly the source
+uniform float scl;           // output scale (< 1 keeps the turned sheet inside the frame, > 1 avoids gaps when zoomed)
+
+sampler_state tilt_sampler {
+	Filter   = Linear;
+	AddressU = Clamp;
+	AddressV = Clamp;
+};
+
+struct VertInOut {
+	float4 pos : POSITION;
+	float2 uv  : TEXCOORD0;
+};
+
+VertInOut VSDefault(VertInOut vert_in)
+{
+	VertInOut vert_out;
+	vert_out.pos = mul(float4(vert_in.pos.xyz, 1.0), ViewProj);
+	vert_out.uv  = vert_in.uv;
+	return vert_out;
+}
+
+float4 PSTilt(VertInOut vert_in) : TARGET
+{
+	float sa = sin(angles.x);
+	float ca = cos(angles.x);
+	float sb = sin(angles.y);
+	float cb = cos(angles.y);
+
+	// where this output pixel is on the canvas, relative to the pivot
+	float2 on_canvas = sheet_origin + (vert_in.uv * (1.0 + 2.0 * overscan) - overscan) * sheet_size;
+	float2 p = (on_canvas - pivot) / scl;
+	float3 dir = float3(p.x, p.y, dist_px);
+	float3 n = float3(cb * sa, -sb, cb * ca);   // normal of the turned sheet
+	float denom = dot(dir, n);
+	if (denom < 0.0001)
+		return float4(0.0, 0.0, 0.0, 0.0);
+
+	float t = dist_px * n.z / denom;
+	float3 h = float3(t * dir.x, t * dir.y, -dist_px + t * dir.z);
+
+	// back to the sheet's own plane: Rx(-b) * Ry(-a)
+	float x1 = h.x * ca - h.z * sa;
+	float z1 = h.x * sa + h.z * ca;
+	float y2 = h.y * cb + z1 * sb;
+
+	float2 uv = (pivot + float2(x1, y2) - sheet_origin) / sheet_size;
+	float2 edge = min(uv, 1.0 - uv) * sheet_size;
+	float cover = saturate(min(edge.x, edge.y) + 0.5);
+	if (cover <= 0.0)
+		return float4(0.0, 0.0, 0.0, 0.0);
+
+	float4 c = image.Sample(tilt_sampler, uv);
+	c.a *= cover;
+	return c;
+}
+
+technique Draw
+{
+	pass
+	{
+		vertex_shader = VSDefault(vert_in);
+		pixel_shader  = PSTilt(vert_in);
+	}
+}

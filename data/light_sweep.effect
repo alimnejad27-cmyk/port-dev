@@ -1,0 +1,163 @@
+// Zoominator light sweep: a video filter that sends one soft, flat sheen of light diagonally across the live picture,
+// once, when it is started (hotkey or button). The sheen enters at one side or corner and leaves at the opposite one.
+//
+// Deliberately flat and quiet, like the highlight that slides over a premium card or a brushed-metal logo:
+//   - one wide, very soft band of light (a smooth bell across the band, no hard edge),
+//   - one thin hairline of light trailing just behind it,
+//   - no distortion of the picture, no colour fringing, no shading: only light is added, with a screen blend.
+// A second look, "action" (uniform action = 1), runs the sweep in two stages, like a product-reveal glint:
+//   - stage 1 (first half): the frame dims a little and a soft, low light drifts across as a wind-up,
+//   - stage 2 (second half): a fast, narrow pass with a hot white core, a soft bloom and a short bright glint
+//     riding its leading edge; a black halo trails behind it and the frame brightens back as it leaves.
+// The light catches the picture: it is stronger on bright areas and on edges (text, panels, outlines) and weaker on
+// empty black, like light sliding over a glossy surface. The edge of the light is tinted cool in front and warm
+// behind, a little, so it reads as a prism rather than as a grey haze.
+// At progress = 0 and at progress = 1 the light is completely off the picture, so the output is exactly the input.
+
+uniform float4x4 ViewProj;
+uniform texture2d image;
+uniform float progress;    // 0..1, the animation
+uniform float2 size_px;    // source size in pixels
+uniform float2 sweep_dir;  // unit vector the sheen travels along (pixels, y down)
+uniform float band_width;  // half width of the soft band as a fraction of half the sweep length
+uniform float intensity;   // 0..1, brightness of the light
+uniform float line_gain;   // 0..1, brightness of the thin trailing line (0 = no line)
+uniform float action;      // 0 = flat single sheen, 1 = two-stage action sweep with a black halo
+uniform float halo_gain;   // 0..1, how dark the black halo behind the light gets (action only)
+uniform float4 light_color;
+
+sampler_state tex_sampler {
+	Filter   = Linear;
+	AddressU = Clamp;
+	AddressV = Clamp;
+};
+
+struct VertData {
+	float4 pos : POSITION;
+	float2 uv  : TEXCOORD0;
+};
+
+VertData VSDefault(VertData vert_in)
+{
+	VertData vert_out;
+	vert_out.pos = mul(float4(vert_in.pos.xyz, 1.0), ViewProj);
+	vert_out.uv = vert_in.uv;
+	return vert_out;
+}
+
+// One pass of the action sweep. u = distance from the light across the band, tn = position along the band (-1..1),
+// t0 = where along the band the glint sits. Returns x = light that catches the picture (hot core, glow, bloom),
+// y = the glint (not affected by the picture), z = the black halo behind the light. All of them are 0 for |u| > 2.4
+// and for the halo beyond u = -3.02, so a pass that starts or ends off the picture leaves nothing on it.
+float3 action_layer(float u, float tn, float amount, float glint, float t0)
+{
+	float au = abs(u);
+	float cut = 1.0 - smoothstep(1.6, 2.4, au);
+	float core = exp(-u * u * 14.0);
+	float body = exp(-u * u * 2.2) * 0.28;
+	float bloom = exp(-u * u * 0.7) * 0.08;
+	float glow = (core + body + bloom) * cut * amount;
+
+	// Short, bright glint just in front of the core; it glides along the band while the light crosses.
+	float su = (u - 0.12) / 0.05;
+	float st = (tn - t0) / 0.32;
+	float spark = exp(-su * su) * exp(-st * st) * cut * glint * amount;
+
+	float hc = (u + 1.1) / 0.8;
+	float halo = exp(-hc * hc) * (1.0 - smoothstep(1.6, 2.4, abs(hc))) * amount;
+	return float3(glow, spark, halo);
+}
+
+// Slightly cool in front of the light (u > 0), slightly warm behind it.
+float3 action_tint(float u)
+{
+	return lerp(float3(0.82, 0.92, 1.12), float3(1.12, 1.0, 0.86), smoothstep(-0.8, 0.8, -u));
+}
+
+float4 PSSweep(VertData vert_in) : TARGET
+{
+	float2 p = vert_in.uv * size_px;
+	float2 c = size_px * 0.5;
+	float2 d = sweep_dir;
+
+	// Half of the picture's extent along the travel direction.
+	float ext = 0.5 * (abs(d.x) * size_px.x + abs(d.y) * size_px.y);
+	float half_w = max(2.0, band_width * ext);
+
+	if (action > 0.5) {
+		// Light is cut at |u| = 2.4 and the halo at u = -3.02, so 3.1 half widths clear the picture at both ends.
+		float span = ext + 3.1 * half_w;
+		float along = dot(p - c, d);
+		float2 n = float2(-d.y, d.x);
+		float ext_n = 0.5 * (abs(n.x) * size_px.x + abs(n.y) * size_px.y);
+		float tn = dot(p - c, n) / max(ext_n, 1.0);
+
+		// Stage 1 (first ~half): a slow, soft pass. Stage 2 (starts before stage 1 has left): narrower and fast
+		// through the middle.
+		float t1 = saturate(progress / 0.55);
+		float t2 = saturate((progress - 0.38) / 0.62);
+		float e1 = lerp(t1, t1 * t1 * (3.0 - 2.0 * t1), 0.8);
+		float e2 = lerp(t2, t2 * t2 * t2 * (t2 * (t2 * 6.0 - 15.0) + 10.0), 0.6);
+		float u1 = (along - lerp(-span, span, e1)) / half_w;
+		float u2 = (along - lerp(-span, span, e2)) / (half_w * 0.7);
+		float3 a1 = action_layer(u1, tn, 0.4, 0.3, lerp(0.7, -0.7, e1));
+		float3 a2 = action_layer(u2, tn, 1.0, 1.0, lerp(0.7, -0.7, e2));
+
+		// The picture itself decides how much the light catches: bright areas and edges more, empty black less.
+		float4 asrc = image.Sample(tex_sampler, vert_in.uv);
+		float3 lw = float3(0.299, 0.587, 0.114);
+		float2 px1 = 1.5 / size_px;
+		float lx = dot(image.Sample(tex_sampler, vert_in.uv + float2(px1.x, 0.0)).rgb, lw) -
+			   dot(image.Sample(tex_sampler, vert_in.uv - float2(px1.x, 0.0)).rgb, lw);
+		float ly = dot(image.Sample(tex_sampler, vert_in.uv + float2(0.0, px1.y)).rgb, lw) -
+			   dot(image.Sample(tex_sampler, vert_in.uv - float2(0.0, px1.y)).rgb, lw);
+		float grip = saturate(dot(asrc.rgb, lw) * 1.8 + (abs(lx) + abs(ly)) * 5.0);
+		float catches = lerp(0.4, 1.0, grip);
+
+		// Darkness: the whole frame dips while the light travels (deepest between the two stages and gone at
+		// both ends), plus the black halo right behind each pass.
+		float dim_env = smoothstep(0.0, 0.5, progress) * (1.0 - smoothstep(0.5, 1.0, progress));
+		float dip = halo_gain * 0.4 * dim_env;
+		float trail = 1.0 - (1.0 - saturate(halo_gain * a1.z * 0.5)) * (1.0 - saturate(halo_gain * a2.z * 0.8));
+		float dark = 1.0 - (1.0 - dip) * (1.0 - trail);
+		float3 base = saturate(asrc.rgb) * (1.0 - dark);
+
+		float3 lit1 = light_color.rgb * action_tint(u1) * ((a1.x * catches + a1.y * line_gain) * 0.9);
+		float3 lit2 = light_color.rgb * action_tint(u2) * ((a2.x * catches + a2.y * line_gain) * 0.9);
+		float3 alight = saturate((lit1 + lit2) * intensity * 2.4);
+		return float4(1.0 - (1.0 - base) * (1.0 - alight), asrc.a);
+	}
+
+	// The sheen starts and ends completely outside the picture (all light is cut at |u| = 2.4).
+	float reach = 2.4 * half_w;
+	float smooth_p = progress * progress * (3.0 - 2.0 * progress);
+	float ease = lerp(progress, smooth_p, 0.7);
+	float sc = lerp(-(ext + reach), ext + reach, ease);
+
+	float u = (dot(p - c, d) - sc) / half_w;
+	float au = abs(u);
+
+	// Wide soft band: a smooth bell, no visible edge.
+	float band = exp(-u * u * 2.2) * (1.0 - smoothstep(1.6, 2.4, au));
+
+	// Thin hairline just behind the band (u < 0 is the side the sheen came from).
+	float lu = (u + 0.78) / 0.05;
+	float hair = exp(-lu * lu) * (1.0 - smoothstep(1.6, 2.4, au));
+
+	float3 light = light_color.rgb * (band * 0.55 + hair * line_gain * 0.9);
+	light = saturate(light * intensity);
+
+	float4 src = image.Sample(tex_sampler, vert_in.uv);
+	// Screen blend, so the light only ever brightens and never clips harshly.
+	float3 col = 1.0 - (1.0 - saturate(src.rgb)) * (1.0 - light);
+	return float4(col, src.a);
+}
+
+technique Draw
+{
+	pass
+	{
+		vertex_shader = VSDefault(vert_in);
+		pixel_shader  = PSSweep(vert_in);
+	}
+}
