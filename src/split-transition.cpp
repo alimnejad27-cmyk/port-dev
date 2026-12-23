@@ -1,0 +1,396 @@
+#include "split-transition.hpp"
+
+#include <obs-module.h>
+
+#include <QColor>
+#include <QFont>
+#include <QFontDatabase>
+#include <QImage>
+#include <QPainter>
+#include <QPainterPath>
+#include <QPolygonF>
+#include <QString>
+
+#include <algorithm>
+#include <cmath>
+#include <mutex>
+
+#include "plugin-support.h"
+
+namespace zoominator_split {
+namespace {
+
+constexpr const char *kId = "zoominator_split_transition";
+
+/* The dividing line leans like "/": this many pixels sideways per pixel of height. */
+constexpr double kSlant = 0.232;
+
+/* How far each half is from its closed place (1 = fully off screen), measured frame by frame from the reference
+ * video: come in, pause a little open, close, hold, open a little, pause, leave. Times in seconds. */
+struct Key {
+	float t;
+	float off;
+};
+constexpr Key kKeys[] = {
+	{0.00f, 1.000f}, {0.06f, 0.660f}, {0.13f, 0.427f}, {0.20f, 0.298f}, {0.26f, 0.234f}, {0.33f, 0.208f},
+	{0.53f, 0.197f}, {0.66f, 0.173f}, {0.73f, 0.124f}, {0.80f, 0.048f}, {0.86f, 0.013f}, {0.95f, 0.000f},
+	{1.73f, 0.000f}, {1.86f, 0.007f}, {1.93f, 0.039f}, {2.00f, 0.114f}, {2.06f, 0.162f}, {2.13f, 0.182f},
+	{2.33f, 0.190f}, {2.46f, 0.224f}, {2.53f, 0.288f}, {2.60f, 0.416f}, {2.66f, 0.649f}, {2.73f, 1.000f},
+};
+constexpr float kLength = 2.73f;
+
+float offsetAt(float seconds)
+{
+	const int n = (int)(sizeof(kKeys) / sizeof(kKeys[0]));
+	if (seconds <= kKeys[0].t)
+		return kKeys[0].off;
+	for (int i = 1; i < n; ++i) {
+		if (seconds <= kKeys[i].t) {
+			const float k = (seconds - kKeys[i - 1].t) / (kKeys[i].t - kKeys[i - 1].t);
+			return kKeys[i - 1].off + (kKeys[i].off - kKeys[i - 1].off) * k;
+		}
+	}
+	return kKeys[n - 1].off;
+}
+
+struct Style {
+	QString rightText;
+	QString leftText;
+	QColor rightBox;
+	QColor rightInk;
+	QColor leftBox;
+	QColor leftInk;
+	QString fontFile;
+	double textScale = 1.0;
+};
+
+struct Data {
+	obs_source_t *context = nullptr;
+	gs_effect_t *effect = nullptr;
+	gs_eparam_t *pA = nullptr, *pB = nullptr, *pLeft = nullptr, *pRight = nullptr;
+	gs_eparam_t *pShowB = nullptr, *pShift = nullptr, *pBlur = nullptr;
+
+	std::mutex mutex; /* guards everything below */
+	Style style;
+	QImage left, right;
+	bool dirty = true; /* the pictures changed and the textures must be uploaded again */
+	gs_texture_t *texLeft = nullptr, *texRight = nullptr;
+};
+
+QColor fromObs(long long abgr)
+{
+	const uint32_t v = (uint32_t)abgr;
+	return QColor(v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF);
+}
+
+QString familyOf(const QString &file)
+{
+	const int id = QFontDatabase::addApplicationFont(file);
+	const QStringList families = id < 0 ? QStringList() : QFontDatabase::applicationFontFamilies(id);
+	if (families.isEmpty()) {
+		obs_log(LOG_WARNING, "[Zoominator] split transition: could not load font %s",
+			file.toUtf8().constData());
+		return QString();
+	}
+	return families.first();
+}
+
+/* The word as an outline, baseline at y = 0. */
+QPainterPath wordPath(const QString &family, const QString &text, double pixelSize)
+{
+	QFont font(family);
+	font.setPixelSize(std::max(1, (int)std::lround(pixelSize)));
+	QPainterPath path;
+	path.addText(0.0, 0.0, font, text);
+	/* Joined Persian letters overlap; the default odd-even rule would punch holes there. */
+	path.setFillRule(Qt::WindingFill);
+	return path;
+}
+
+/* Largest (side = 1) or smallest (side = -1) x of the outline, measured parallel to the slanted line. */
+double slantedEdge(const QPainterPath &path, double midY, int side)
+{
+	double best = -1e12;
+	const auto polygons = path.toSubpathPolygons();
+	for (const QPolygonF &polygon : polygons) {
+		for (const QPointF &p : polygon)
+			best = std::max(best, side * (p.x() + kSlant * (p.y() - midY)));
+	}
+	return side * best;
+}
+
+/* One half as a canvas-sized picture: its coloured box with its word, the rest transparent. */
+QImage halfImage(int w, int h, bool right, const QColor &box, const QColor &ink, const QPainterPath &word)
+{
+	const double cx = w / 2.0;
+	const double lean = kSlant * h / 2.0;
+	QPolygonF shape;
+	if (right)
+		shape << QPointF(cx + lean, 0) << QPointF(w, 0) << QPointF(w, h) << QPointF(cx - lean, h);
+	else
+		/* One pixel past the line, so no gap shows where the halves meet. */
+		shape << QPointF(0, 0) << QPointF(cx + lean + 1, 0) << QPointF(cx - lean + 1, h) << QPointF(0, h);
+
+	QImage image(w, h, QImage::Format_ARGB32_Premultiplied);
+	image.fill(Qt::transparent);
+	QPainter p(&image);
+	p.setRenderHint(QPainter::Antialiasing);
+	p.setPen(Qt::NoPen);
+	p.setBrush(box);
+	p.drawPolygon(shape);
+	QPainterPath clip;
+	clip.addPolygon(shape);
+	p.setClipPath(clip);
+	p.setBrush(ink);
+	p.drawPath(word);
+	p.end();
+	return image.convertToFormat(QImage::Format_ARGB32);
+}
+
+/* Draws both halves for the current canvas size. Caller holds d->mutex. */
+void buildImages(Data *d, int w, int h)
+{
+	const Style &s = d->style;
+	const QString family = familyOf(s.fontFile);
+
+	/* Fit the wider word into its half; a tall canvas has less width to spare, so it may use more of it. */
+	const double maxWidth = w * (h > w ? 0.44 : 0.38);
+	const double maxSize = h * 0.20;
+	const double probe = 200.0;
+	const double widest = std::max({wordPath(family, s.rightText, probe).boundingRect().width(),
+					wordPath(family, s.leftText, probe).boundingRect().width(), 1.0});
+	const double size = std::min(maxSize, probe * maxWidth / widest) * s.textScale;
+
+	QPainterPath right = wordPath(family, s.rightText, size);
+	QPainterPath left = wordPath(family, s.leftText, size);
+
+	/* Both words share one baseline, and together they sit in the middle of the height. */
+	const QRectF ink = right.boundingRect().united(left.boundingRect());
+	const double baseline = h / 2.0 - ink.center().y();
+	right.translate(0, baseline);
+	left.translate(0, baseline);
+
+	const double gap = size * 0.09;
+	right.translate(w / 2.0 + gap - slantedEdge(right, h / 2.0, -1), 0);
+	left.translate(w / 2.0 - gap - slantedEdge(left, h / 2.0, 1), 0);
+
+	d->right = halfImage(w, h, true, s.rightBox, s.rightInk, right);
+	d->left = halfImage(w, h, false, s.leftBox, s.leftInk, left);
+	d->dirty = true;
+}
+
+const char *getName(void *)
+{
+	return obs_module_text("Split.Name");
+}
+
+void update(void *data, obs_data_t *settings)
+{
+	auto *d = static_cast<Data *>(data);
+	Style s;
+	s.rightText = QString::fromUtf8(obs_data_get_string(settings, "right_text"));
+	s.leftText = QString::fromUtf8(obs_data_get_string(settings, "left_text"));
+	s.rightBox = fromObs(obs_data_get_int(settings, "right_box"));
+	s.rightInk = fromObs(obs_data_get_int(settings, "right_ink"));
+	s.leftBox = fromObs(obs_data_get_int(settings, "left_box"));
+	s.leftInk = fromObs(obs_data_get_int(settings, "left_ink"));
+	s.textScale = (double)obs_data_get_int(settings, "text_scale") / 100.0;
+
+	s.fontFile = QString::fromUtf8(obs_data_get_string(settings, "font_file"));
+	if (s.fontFile.isEmpty()) {
+		const bool extraBold = obs_data_get_int(settings, "font_weight") == 800;
+		char *path = obs_module_file(extraBold ? "fonts/Arad-ExtraBold.ttf" : "fonts/Arad-Black.ttf");
+		s.fontFile = QString::fromUtf8(path ? path : "");
+		bfree(path);
+	}
+
+	obs_transition_enable_fixed(d->context, true, (uint32_t)obs_data_get_int(settings, "duration_ms"));
+
+	obs_video_info ovi = {};
+	const bool haveVideo = obs_get_video_info(&ovi);
+
+	std::lock_guard<std::mutex> lock(d->mutex);
+	d->style = s;
+	d->left = QImage();
+	d->right = QImage();
+	if (haveVideo)
+		buildImages(d, (int)ovi.base_width, (int)ovi.base_height);
+}
+
+void *create(obs_data_t *settings, obs_source_t *source)
+{
+	char *path = obs_module_file("split_transition.effect");
+	if (!path) {
+		obs_log(LOG_WARNING, "[Zoominator] split transition: shader file not found");
+		return nullptr;
+	}
+	char *error = nullptr;
+	obs_enter_graphics();
+	gs_effect_t *effect = gs_effect_create_from_file(path, &error);
+	obs_leave_graphics();
+	bfree(path);
+	if (!effect) {
+		obs_log(LOG_WARNING, "[Zoominator] split transition: shader failed to load: %s",
+			error ? error : "(no message)");
+		bfree(error);
+		return nullptr;
+	}
+	bfree(error);
+
+	auto *d = new Data();
+	d->context = source;
+	d->effect = effect;
+	d->pA = gs_effect_get_param_by_name(effect, "tex_a");
+	d->pB = gs_effect_get_param_by_name(effect, "tex_b");
+	d->pLeft = gs_effect_get_param_by_name(effect, "tex_left");
+	d->pRight = gs_effect_get_param_by_name(effect, "tex_right");
+	d->pShowB = gs_effect_get_param_by_name(effect, "show_b");
+	d->pShift = gs_effect_get_param_by_name(effect, "shift");
+	d->pBlur = gs_effect_get_param_by_name(effect, "blur");
+	update(d, settings);
+	return d;
+}
+
+void destroy(void *data)
+{
+	auto *d = static_cast<Data *>(data);
+	obs_enter_graphics();
+	gs_texture_destroy(d->texLeft);
+	gs_texture_destroy(d->texRight);
+	gs_effect_destroy(d->effect);
+	obs_leave_graphics();
+	delete d;
+}
+
+gs_texture_t *upload(const QImage &image)
+{
+	const uint8_t *bits = image.constBits();
+	return gs_texture_create((uint32_t)image.width(), (uint32_t)image.height(), GS_BGRA, 1, &bits, 0);
+}
+
+void draw(void *data, gs_texture_t *a, gs_texture_t *b, float t, uint32_t cx, uint32_t cy)
+{
+	auto *d = static_cast<Data *>(data);
+
+	{
+		std::lock_guard<std::mutex> lock(d->mutex);
+		/* The canvas size may have changed since the pictures were drawn. */
+		if (d->left.width() != (int)cx || d->left.height() != (int)cy)
+			buildImages(d, (int)cx, (int)cy);
+		if (d->dirty) {
+			gs_texture_destroy(d->texLeft);
+			gs_texture_destroy(d->texRight);
+			d->texLeft = upload(d->left);
+			d->texRight = upload(d->right);
+			d->dirty = false;
+		}
+	}
+	if (!d->texLeft || !d->texRight)
+		return;
+
+	const float seconds = t * kLength;
+	const float off = offsetAt(seconds);
+	/* A half that is fully open has moved this share of the canvas width. */
+	const float travel = 0.5f + (float)(kSlant * cy / 2.0 / cx);
+	/* Motion blur as long as the distance covered in half a frame at 30 fps. */
+	const float blur = std::fabs(off - offsetAt(seconds - 1.0f / 60.0f)) * travel;
+
+	const bool previous = gs_framebuffer_srgb_enabled();
+	gs_enable_framebuffer_srgb(true);
+	gs_effect_set_texture_srgb(d->pA, a);
+	gs_effect_set_texture_srgb(d->pB, b);
+	gs_effect_set_texture_srgb(d->pLeft, d->texLeft);
+	gs_effect_set_texture_srgb(d->pRight, d->texRight);
+	/* The scene changes while the screen is completely covered. */
+	gs_effect_set_float(d->pShowB, t >= 0.5f ? 1.0f : 0.0f);
+	gs_effect_set_float(d->pShift, off * travel);
+	gs_effect_set_float(d->pBlur, blur);
+	while (gs_effect_loop(d->effect, "Draw"))
+		gs_draw_sprite(nullptr, 0, cx, cy);
+	gs_enable_framebuffer_srgb(previous);
+}
+
+void videoRender(void *data, gs_effect_t *)
+{
+	auto *d = static_cast<Data *>(data);
+	obs_transition_video_render(d->context, draw);
+}
+
+float mixA(void *, float t)
+{
+	return 1.0f - t;
+}
+
+float mixB(void *, float t)
+{
+	return t;
+}
+
+bool audioRender(void *data, uint64_t *ts_out, struct obs_source_audio_mix *audio, uint32_t mixers, size_t channels,
+		 size_t sample_rate)
+{
+	auto *d = static_cast<Data *>(data);
+	return obs_transition_audio_render(d->context, ts_out, audio, mixers, channels, sample_rate, mixA, mixB);
+}
+
+enum gs_color_space colorSpace(void *data, size_t, const enum gs_color_space *)
+{
+	auto *d = static_cast<Data *>(data);
+	return obs_transition_video_get_color_space(d->context);
+}
+
+void defaults(obs_data_t *settings)
+{
+	obs_data_set_default_string(settings, "right_text", "مهندسین");
+	obs_data_set_default_string(settings, "left_text", "سایت");
+	/* Colours are stored as 0xAABBGGRR. */
+	obs_data_set_default_int(settings, "right_box", 0xFF29A6EB);
+	obs_data_set_default_int(settings, "right_ink", 0xFF000000);
+	obs_data_set_default_int(settings, "left_box", 0xFF000000);
+	obs_data_set_default_int(settings, "left_ink", 0xFFFFFFFF);
+	obs_data_set_default_int(settings, "font_weight", 900);
+	obs_data_set_default_string(settings, "font_file", "");
+	obs_data_set_default_int(settings, "text_scale", 100);
+	obs_data_set_default_int(settings, "duration_ms", 2730);
+}
+
+obs_properties_t *properties(void *)
+{
+	obs_properties_t *props = obs_properties_create();
+	obs_properties_add_text(props, "right_text", obs_module_text("Split.RightText"), OBS_TEXT_DEFAULT);
+	obs_properties_add_color(props, "right_box", obs_module_text("Split.RightBox"));
+	obs_properties_add_color(props, "right_ink", obs_module_text("Split.RightInk"));
+	obs_properties_add_text(props, "left_text", obs_module_text("Split.LeftText"), OBS_TEXT_DEFAULT);
+	obs_properties_add_color(props, "left_box", obs_module_text("Split.LeftBox"));
+	obs_properties_add_color(props, "left_ink", obs_module_text("Split.LeftInk"));
+	obs_property_t *weight = obs_properties_add_list(props, "font_weight", obs_module_text("Split.Weight"),
+							 OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_INT);
+	obs_property_list_add_int(weight, "Arad Black", 900);
+	obs_property_list_add_int(weight, "Arad ExtraBold", 800);
+	obs_properties_add_path(props, "font_file", obs_module_text("Split.FontFile"), OBS_PATH_FILE,
+				"Fonts (*.ttf *.otf)", nullptr);
+	obs_properties_add_int_slider(props, "text_scale", obs_module_text("Split.TextScale"), 50, 140, 1);
+	obs_properties_add_int_slider(props, "duration_ms", obs_module_text("Split.Duration"), 1000, 6000, 10);
+	return props;
+}
+
+} // namespace
+
+void registerTransition()
+{
+	obs_source_info info = {};
+	info.id = kId;
+	info.type = OBS_SOURCE_TYPE_TRANSITION;
+	info.get_name = getName;
+	info.create = create;
+	info.destroy = destroy;
+	info.update = update;
+	info.get_defaults = defaults;
+	info.get_properties = properties;
+	info.video_render = videoRender;
+	info.audio_render = audioRender;
+	info.video_get_color_space = colorSpace;
+	obs_register_source(&info);
+}
+
+} // namespace zoominator_split

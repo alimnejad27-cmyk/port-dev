@@ -1,0 +1,69 @@
+// Zoominator split transition: two pictures (the left and right half, each with its word) slide over the scene
+// change. "shift" is how far each half has moved out, as a share of the canvas width; "blur" is the length of the
+// horizontal motion blur in the same unit.
+
+uniform float4x4 ViewProj;
+uniform texture2d tex_a;
+uniform texture2d tex_b;
+uniform texture2d tex_left;
+uniform texture2d tex_right;
+uniform float show_b; // 0 = the old scene behind the halves, 1 = the new one
+uniform float shift;
+uniform float blur;
+
+sampler_state tex_sampler {
+	Filter   = Linear;
+	AddressU = Clamp;
+	AddressV = Clamp;
+};
+
+struct VertData {
+	float4 pos : POSITION;
+	float2 uv  : TEXCOORD0;
+};
+
+VertData VSDefault(VertData vert_in)
+{
+	VertData vert_out;
+	vert_out.pos = mul(float4(vert_in.pos.xyz, 1.0), ViewProj);
+	vert_out.uv = vert_in.uv;
+	return vert_out;
+}
+
+float4 PSSplit(VertData vert_in) : TARGET
+{
+	float4 scene = show_b > 0.5 ? tex_b.Sample(tex_sampler, vert_in.uv) : tex_a.Sample(tex_sampler, vert_in.uv);
+
+	// Average 16 positions along the movement, with colour weighted by coverage.
+	float4 left = float4(0.0, 0.0, 0.0, 0.0);
+	float4 right = float4(0.0, 0.0, 0.0, 0.0);
+	for (int i = 0; i < 16; i++) {
+		float d = shift + blur * ((float(i) + 0.5) / 16.0 - 0.5);
+		float lx = vert_in.uv.x + d;
+		float rx = vert_in.uv.x - d;
+		// No branches: a position outside the picture simply counts as empty.
+		float4 l = tex_left.Sample(tex_sampler, float2(lx, vert_in.uv.y));
+		float4 r = tex_right.Sample(tex_sampler, float2(rx, vert_in.uv.y));
+		float la = l.a * step(0.0, lx) * step(lx, 1.0);
+		float ra = r.a * step(0.0, rx) * step(rx, 1.0);
+		left += float4(l.rgb * la, la);
+		right += float4(r.rgb * ra, ra);
+	}
+	left /= 16.0;
+	right /= 16.0;
+
+	float3 col = scene.rgb * (1.0 - left.a) + left.rgb;
+	col = col * (1.0 - right.a) + right.rgb;
+	float alpha = scene.a * (1.0 - left.a) + left.a;
+	alpha = alpha * (1.0 - right.a) + right.a;
+	return float4(col, alpha);
+}
+
+technique Draw
+{
+	pass
+	{
+		vertex_shader = VSDefault(vert_in);
+		pixel_shader  = PSSplit(vert_in);
+	}
+}
