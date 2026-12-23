@@ -527,4 +527,3 @@ void ZoominatorController::rebuildTriggersFromSettings()
 		hkValid = true;
 	}
 }
-

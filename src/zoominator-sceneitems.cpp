@@ -57,7 +57,6 @@ void ZoominatorController::applySceneItemTransform(obs_sceneitem_t *item, const 
 	obs_sceneitem_set_crop(item, &state.crop);
 }
 
-
 /* The item's transform plus the position and scale it effectively has once
  * bounds and alignment are taken into account. */
 ZoominatorController::OrigState ZoominatorController::computeOrigState(obs_sceneitem_t *item) const
@@ -265,4 +264,3 @@ void ZoominatorController::restoreOriginalSceneItemsFromState()
 			applySceneItemTransform(state.item, state.orig);
 	}
 }
-

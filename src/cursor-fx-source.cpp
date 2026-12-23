@@ -46,7 +46,8 @@ void loadEffect(Data *d)
 {
 	char *path = obs_module_file(kEffectFile);
 	if (!path) {
-		blog(LOG_WARNING, "[Zoominator] Cursor effects: could not locate %s (is the plugin data folder installed?)",
+		blog(LOG_WARNING,
+		     "[Zoominator] Cursor effects: could not locate %s (is the plugin data folder installed?)",
 		     kEffectFile);
 		return;
 	}
@@ -68,7 +69,8 @@ void loadEffect(Data *d)
 		d->pFlow = gs_effect_get_param_by_name(d->effect, "flow");
 		if (!d->pCanvas || !d->pCenter || !d->pRadius || !d->pWidth || !d->pColor || !d->pAlpha || !d->pHue ||
 		    !d->pFlow) {
-			blog(LOG_WARNING, "[Zoominator] Cursor effects: %s is missing expected parameters", kEffectFile);
+			blog(LOG_WARNING, "[Zoominator] Cursor effects: %s is missing expected parameters",
+			     kEffectFile);
 			gs_effect_destroy(d->effect);
 			d->effect = nullptr;
 		}

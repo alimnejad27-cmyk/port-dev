@@ -19,11 +19,11 @@ obs_source_t *attach(obs_source_t *target);
 void detach(obs_source_t *target, obs_source_t *filter);
 
 struct Pose {
-	float yaw = 0.0f, pitch = 0.0f;      /* radians */
-	float px = 0.0f, py = 0.0f;          /* pivot: canvas pixel that stays where it is */
-	float dist = 1.0f;                   /* camera distance in canvas pixels */
-	float scl = 1.0f;                    /* <1 shrinks the sheet (not zoomed), >1 grows it (zoomed) so no gap shows */
-	float left = 0.0f, top = 0.0f;       /* the flat sheet's rectangle on the canvas */
+	float yaw = 0.0f, pitch = 0.0f; /* radians */
+	float px = 0.0f, py = 0.0f;     /* pivot: canvas pixel that stays where it is */
+	float dist = 1.0f;              /* camera distance in canvas pixels */
+	float scl = 1.0f;               /* <1 shrinks the sheet (not zoomed), >1 grows it (zoomed) so no gap shows */
+	float left = 0.0f, top = 0.0f;  /* the flat sheet's rectangle on the canvas */
 	float width = 1.0f, height = 1.0f;
 };
 

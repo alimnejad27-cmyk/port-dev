@@ -202,7 +202,8 @@ bool getPose(Pose &out)
 					}
 					restScl = hi;
 				} else {
-					restScl = hi; /* cannot be fully covered: grow as far as allowed, keep the turn */
+					restScl =
+						hi; /* cannot be fully covered: grow as far as allowed, keep the turn */
 				}
 			}
 		}
@@ -359,7 +360,8 @@ static void videoRender(void *data, gs_effect_t *)
 		static bool logged = false;
 		if (!logged) {
 			logged = true;
-			blog(LOG_INFO, "[Zoominator] 3D tilt: drawing on a sprite %.0f %% larger on every side (overscan)",
+			blog(LOG_INFO,
+			     "[Zoominator] 3D tilt: drawing on a sprite %.0f %% larger on every side (overscan)",
 			     (double)kOverscan * 100.0);
 		}
 		gs_effect_set_float(d->pOverscan, kOverscan);

@@ -918,4 +918,3 @@ bool ZoominatorController::mapCursorToScenePixels(int cursorX, int cursorY, floa
 	}
 	return true;
 }
-

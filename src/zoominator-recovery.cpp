@@ -268,7 +268,6 @@ void ZoominatorController::clearRecoveryActive()
 		saveSettings();
 }
 
-
 bool ZoominatorController::openOutputProjector()
 {
 	if (projectorScreenKey.isEmpty())

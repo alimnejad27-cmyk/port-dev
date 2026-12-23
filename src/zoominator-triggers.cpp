@@ -139,8 +139,7 @@ void ZoominatorController::manualZoomOut()
 		return;
 	if (triggerType != "auto") {
 		zoomPressed = false;
-		if (!zoomLatched && animDir.load(std::memory_order_relaxed) <= 0 &&
-		    !zoomedView())
+		if (!zoomLatched && animDir.load(std::memory_order_relaxed) <= 0 && !zoomedView())
 			return;
 		zoomLatched = false;
 		startZoomOut();
@@ -219,4 +218,3 @@ void ZoominatorController::toggleFollowMouseRuntime()
 		blog(LOG_INFO, "[Zoominator] Follow mouse %s", followMouseRuntimeEnabled ? "ENABLED" : "DISABLED");
 	}
 }
-

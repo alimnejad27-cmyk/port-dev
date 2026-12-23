@@ -98,7 +98,8 @@ void ZoominatorController::applyCamLayout(obs_scene_t *scene, double progress, b
 		return;
 
 	const double p = clampd(progress, 0.0, 1.0);
-	const int key[7] = {camIdleX, camIdleY, camIdleSize, camZoomX, camZoomY, camZoomSize, (int)std::lround(p * 1000.0)};
+	const int key[7] = {
+		camIdleX, camIdleY, camIdleSize, camZoomX, camZoomY, camZoomSize, (int)std::lround(p * 1000.0)};
 	if (!force && item == camLayoutItem && std::equal(std::begin(key), std::end(key), std::begin(camLayoutKey)))
 		return;
 	camLayoutItem = item;
@@ -152,8 +153,10 @@ bool ZoominatorController::readCamLayout(int &x, int &y, int &size)
 		if (item && sw >= 1.0f && sh >= 1.0f && std::fabs(obs_sceneitem_get_rot(item)) <= 0.01f) {
 			const OrigState o = computeOrigState(item);
 			if (o.valid) {
-				const float rw = std::max(1.0f, sw - (float)o.crop.left - (float)o.crop.right) * o.effectiveScale.x;
-				const float rh = std::max(1.0f, sh - (float)o.crop.top - (float)o.crop.bottom) * o.effectiveScale.y;
+				const float rw = std::max(1.0f, sw - (float)o.crop.left - (float)o.crop.right) *
+						 o.effectiveScale.x;
+				const float rh = std::max(1.0f, sh - (float)o.crop.top - (float)o.crop.bottom) *
+						 o.effectiveScale.y;
 				x = (int)std::lround(o.effectivePos.x + rw * 0.5f);
 				y = (int)std::lround(o.effectivePos.y + rh * 0.5f);
 				size = std::max(20, (int)std::lround(std::min(rw, rh)));
@@ -165,4 +168,3 @@ bool ZoominatorController::readCamLayout(int &x, int &y, int &size)
 	obs_source_release(sceneSource);
 	return ok;
 }
-

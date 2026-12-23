@@ -41,7 +41,6 @@ void setStyle(const Style &style);
  * canvas. Safe to call from any thread. */
 void setRect(float left, float top, float right, float bottom);
 
-
 /* Nothing is drawn until a rectangle has been set. */
 void clearRect();
 

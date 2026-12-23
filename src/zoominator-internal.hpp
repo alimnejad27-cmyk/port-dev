@@ -15,7 +15,6 @@
 #include "cam-ring-filter.hpp"
 #include "caret-locator.hpp"
 
-
 #include <obs-frontend-api.h>
 #include <obs.h>
 #include <util/platform.h>
@@ -89,7 +88,6 @@ static inline double clampd(double v, double lo, double hi)
 		return hi;
 	return v;
 }
-
 
 inline bool nearly_equal(float a, float b, float eps = 0.5f)
 {
@@ -185,12 +183,10 @@ inline bool scene_item_pointer_is_live(obs_scene_t *scene, obs_sceneitem_t *item
 	return std::find(liveItems.begin(), liveItems.end(), item) != liveItems.end();
 }
 
-
 inline double smoothstep(double t)
 {
 	return t * t * (3.0 - 2.0 * t);
 }
-
 
 inline void ensure_parent_dir_exists(const QString &filePath)
 {
@@ -203,7 +199,6 @@ inline void ensure_parent_dir_exists(const QString &filePath)
 	QByteArray dirUtf8 = dir.toUtf8();
 	os_mkdirs(dirUtf8.constData());
 }
-
 
 inline void get_canvas_size(int &w, int &h)
 {

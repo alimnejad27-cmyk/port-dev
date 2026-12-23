@@ -13,8 +13,10 @@
 
 namespace {
 constexpr int kSoundChannel[ZoominatorController::kSoundSlots] = {58, 59, 60, 61};
-const char *kSoundSourceName[ZoominatorController::kSoundSlots] = {"Zoominator Sound: Zoom In", "Zoominator Sound: Zoom Out",
-				   "Zoominator Sound: Typing", "Zoominator Sound: Click"};
+const char *kSoundSourceName[ZoominatorController::kSoundSlots] = {"Zoominator Sound: Zoom In",
+								   "Zoominator Sound: Zoom Out",
+								   "Zoominator Sound: Typing",
+								   "Zoominator Sound: Click"};
 const char *kDefaultFile(int slot, bool loop)
 {
 	if (slot == 0)
@@ -72,7 +74,8 @@ void ZoominatorController::ensureSoundSources()
 
 	for (int i = 0; i < kSoundSlots; ++i) {
 		const QString path = effectiveSoundFile(i);
-		const QString loopKey = (i == 2 && soundTypingMode == "loop") ? QStringLiteral("1") : QStringLiteral("0");
+		const QString loopKey = (i == 2 && soundTypingMode == "loop") ? QStringLiteral("1")
+									      : QStringLiteral("0");
 
 		if (path.isEmpty()) {
 			if (soundSrc[i]) {

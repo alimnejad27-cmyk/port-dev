@@ -13,10 +13,9 @@ include(helpers)
 
 add_library(${CMAKE_PROJECT_NAME} MODULE)
 
-set_target_properties(${CMAKE_PROJECT_NAME} PROPERTIES
-  C_STANDARD 11
-  CXX_STANDARD 17
-  CXX_STANDARD_REQUIRED YES
+set_target_properties(
+  ${CMAKE_PROJECT_NAME}
+  PROPERTIES C_STANDARD 11 CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES
 )
 
 find_package(libobs REQUIRED)
@@ -41,10 +40,9 @@ if(ENABLE_QT)
 endif()
 
 if(APPLE)
-  target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE
-    "-framework ApplicationServices"
-    "-framework CoreFoundation"
-    "-framework CoreGraphics"
+  target_link_libraries(
+    ${CMAKE_PROJECT_NAME}
+    PRIVATE "-framework ApplicationServices" "-framework CoreFoundation" "-framework CoreGraphics"
   )
 endif()
 
@@ -53,48 +51,50 @@ if(UNIX AND NOT APPLE)
   target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE X11::X11 X11::Xrandr X11::Xi)
 endif()
 
-target_sources(${CMAKE_PROJECT_NAME} PRIVATE
-  src/caret-locator.cpp
-  src/caret-locator.hpp
-  src/focus-blur-filter.cpp
-  src/focus-blur-filter.hpp
-  src/dim-mask-filter.cpp
-  src/dim-mask-filter.hpp
-  src/tilt-filter.cpp
-  src/tilt-filter.hpp
-  src/plugin-main.cpp
-  src/zoominator-controller.cpp
-  src/zoominator-frame.cpp
-  src/frame-source.cpp
-  src/guide-source.cpp
-  src/zoominator-guide.cpp
-  src/cursor-fx-source.cpp
-  src/zoominator-cursorfx.cpp
-  src/key-display-source.cpp
-  src/zoominator-keys.cpp
-  src/zoominator-countdown.cpp
-  src/zoominator-countdown.hpp
-  src/cam-ring-filter.cpp
-  src/light-sweep-filter.cpp
-  src/light-sweep-filter.hpp
-  src/zoominator-camring.cpp
-  src/zoominator-hotkeys.cpp
-  src/zoominator-hud.cpp
-  src/zoominator-hud.hpp
-  src/zoominator-input.cpp
-  src/zoominator-marker.cpp
-  src/zoominator-internal.hpp
-  src/zoominator-focus.cpp
-  src/zoominator-recovery.cpp
-  src/zoominator-sceneitems.cpp
-  src/zoominator-tilt.cpp
-  src/zoominator-screen.cpp
-  src/zoominator-settings.cpp
-  src/zoominator-sound.cpp
-  src/zoominator-triggers.cpp
-  src/zoominator-controller.hpp
-  src/zoominator-dialog.cpp
-  src/zoominator-dialog.hpp
+target_sources(
+  ${CMAKE_PROJECT_NAME}
+  PRIVATE
+    src/caret-locator.cpp
+    src/caret-locator.hpp
+    src/focus-blur-filter.cpp
+    src/focus-blur-filter.hpp
+    src/dim-mask-filter.cpp
+    src/dim-mask-filter.hpp
+    src/tilt-filter.cpp
+    src/tilt-filter.hpp
+    src/plugin-main.cpp
+    src/zoominator-controller.cpp
+    src/zoominator-frame.cpp
+    src/frame-source.cpp
+    src/guide-source.cpp
+    src/zoominator-guide.cpp
+    src/cursor-fx-source.cpp
+    src/zoominator-cursorfx.cpp
+    src/key-display-source.cpp
+    src/zoominator-keys.cpp
+    src/zoominator-countdown.cpp
+    src/zoominator-countdown.hpp
+    src/cam-ring-filter.cpp
+    src/light-sweep-filter.cpp
+    src/light-sweep-filter.hpp
+    src/zoominator-camring.cpp
+    src/zoominator-hotkeys.cpp
+    src/zoominator-hud.cpp
+    src/zoominator-hud.hpp
+    src/zoominator-input.cpp
+    src/zoominator-marker.cpp
+    src/zoominator-internal.hpp
+    src/zoominator-focus.cpp
+    src/zoominator-recovery.cpp
+    src/zoominator-sceneitems.cpp
+    src/zoominator-tilt.cpp
+    src/zoominator-screen.cpp
+    src/zoominator-settings.cpp
+    src/zoominator-sound.cpp
+    src/zoominator-triggers.cpp
+    src/zoominator-controller.hpp
+    src/zoominator-dialog.cpp
+    src/zoominator-dialog.hpp
 )
 
 set_target_properties_plugin(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME ${_name})

@@ -363,7 +363,9 @@ void ZoominatorController::updateFocus(obs_scene_t *scene, double x, double y, i
 		if (idle)
 			k = idleS;
 		else if (showFocusWhenNotZoomed)
-			k = idleS + (1.0 - idleS) * (double)std::clamp(progress255 >= 0 ? progress255 : opacity255, 0, 255) / 255.0;
+			k = idleS + (1.0 - idleS) *
+					    (double)std::clamp(progress255 >= 0 ? progress255 : opacity255, 0, 255) /
+					    255.0;
 		vec2 sc{};
 		sc.x = sc.y = (float)(kFocusImageScale * k);
 		obs_sceneitem_set_scale(item, &sc);
@@ -430,7 +432,8 @@ void ZoominatorController::updateIdleBlur(bool on, bool cursorOk, float sx, floa
 		}
 		if (!items.empty() && attached == 0) {
 			blurUnavailable = true;
-			blog(LOG_WARNING, "[Zoominator] Focus blur unavailable (shader not loaded); falling back to dim.");
+			blog(LOG_WARNING,
+			     "[Zoominator] Focus blur unavailable (shader not loaded); falling back to dim.");
 			detachIdleBlurs();
 			return;
 		}
@@ -517,7 +520,6 @@ void ZoominatorController::hideFocusInAllScenes()
 	obs_frontend_source_list_free(&scenes);
 }
 
-
 void ZoominatorController::attachBlurFilters()
 {
 	blurUnavailable = false;
@@ -545,10 +547,12 @@ void ZoominatorController::attachBlurFilters()
 			if (getCursorPos(cx, cy) && mapCursorToScenePixels(cx, cy, sx, sy, inside) && inside) {
 				const float osx = std::max(state.orig.effectiveScale.x, 0.0001f);
 				const float osy = std::max(state.orig.effectiveScale.y, 0.0001f);
-				const float cxSrc = (sx - state.orig.effectivePos.x) / osx + (float)state.orig.crop.left;
+				const float cxSrc =
+					(sx - state.orig.effectivePos.x) / osx + (float)state.orig.crop.left;
 				const float cySrc = (sy - state.orig.effectivePos.y) / osy + (float)state.orig.crop.top;
 				const float shown = std::max(0.0001f, (osx + osy) * 0.5f);
-				zoominator_blur::setParams(filter, cxSrc, cySrc, (float)coneRadius(focusIdleRadius) / shown,
+				zoominator_blur::setParams(filter, cxSrc, cySrc,
+							   (float)coneRadius(focusIdleRadius) / shown,
 							   (float)(coneSoftness() * focusIdleScale()) / shown,
 							   std::min(12.0f, (float)focusBlurPx / shown), 1.0f);
 			}

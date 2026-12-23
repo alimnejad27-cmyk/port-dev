@@ -38,7 +38,8 @@ class ZoominatorController final : public QObject {
 	Q_OBJECT
 
 public:
-	bool openOutputProjector(); /* opens the OBS preview projector on projectorScreenKey; false if the screen is absent */
+	bool
+	openOutputProjector(); /* opens the OBS preview projector on projectorScreenKey; false if the screen is absent */
 	/* Where the zoom is anchored: on the cursor and held still, or following it. */
 	enum class ZoomAnchorMode {
 		CursorStatic,
@@ -164,8 +165,8 @@ public:
 	bool idleFollowX = false;
 	/* 3D camera: the captured screen leans towards the mouse. */
 	bool tilt3dEnabled = false;
-	double tilt3dMaxX = 12.0;  /* degrees of turn when the mouse is at the left / right edge */
-	double tilt3dMaxY = 8.0;   /* degrees of turn when the mouse is at the top / bottom edge */
+	double tilt3dMaxX = 12.0;       /* degrees of turn when the mouse is at the left / right edge */
+	double tilt3dMaxY = 8.0;        /* degrees of turn when the mouse is at the top / bottom edge */
 	double tilt3dPerspective = 2.0; /* camera distance in multiples of the screen's longer side */
 	bool tilt3dInvert = false;
 	bool tilt3dInZoom = true; /* keep the turn while zoomed (fades only near the screen's edges) */
@@ -201,8 +202,8 @@ public:
 	int camRingPx = 6;
 	int camGlowPx = 28;
 	int camGlowPct = 80;
-	int camCornerPct = 100;         /* webcam corner roundness: 100 = circle, 0 = square */
-	bool camShadow = false;          /* drop shadow behind the webcam shape */
+	int camCornerPct = 100; /* webcam corner roundness: 100 = circle, 0 = square */
+	bool camShadow = false; /* drop shadow behind the webcam shape */
 	uint32_t camShadowColor = 0xFF000000;
 	int camShadowBlur = 24;
 	int camShadowX = 0;
@@ -273,8 +274,8 @@ public:
 	bool portraitCover = true;
 	bool showStatusHud = false; /* status badge on the user's own monitor, hidden from the recording */
 	int statusHudCorner = 1;    /* 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right */
-	bool guideEnabled = false; /* Reels safe-zone guide in the preview while not recording */
-	int guideTopPx = 270;      /* margins for a 1080 x 1920 video */
+	bool guideEnabled = false;  /* Reels safe-zone guide in the preview while not recording */
+	int guideTopPx = 270;       /* margins for a 1080 x 1920 video */
 	int guideBottomPx = 670;
 	int guideLeftPx = 65;
 	int guideRightPx = 65;
@@ -292,12 +293,14 @@ public:
 	double keyDisplaySec = 1.7;     /* seconds the key caps stay after the last key press, fade-out included */
 	QList<int> keyDisplayIgnoreQt;  /* Qt key combinations (key + modifiers) that the key display never shows */
 	static constexpr int kMaxIgnoredKeys = 32;
-	std::atomic<int> keyIgnoreVk[kMaxIgnoredKeys]{}; /* the same keys as virtual-key codes, read by the keyboard hook */
-	std::atomic<int> keyIgnoreMods[kMaxIgnoredKeys]{}; /* modifier bits of each entry: 1 Ctrl, 2 Alt, 4 Shift, 8 Win */
+	std::atomic<int>
+		keyIgnoreVk[kMaxIgnoredKeys]{}; /* the same keys as virtual-key codes, read by the keyboard hook */
+	std::atomic<int>
+		keyIgnoreMods[kMaxIgnoredKeys]{}; /* modifier bits of each entry: 1 Ctrl, 2 Alt, 4 Shift, 8 Win */
 	std::atomic<int> keyIgnoreCount{0};
 	bool countdownOnDefaultRecord = false; /* OBS's own Start Recording button also counts down first */
-	int countdownSec = 3;       /* seconds counted down before a recording that is started with the countdown */
-	int recLimitSec = 90;       /* the badge turns amber 10 s before this and red after it; 0 = no limit */
+	int countdownSec = 3; /* seconds counted down before a recording that is started with the countdown */
+	int recLimitSec = 90; /* the badge turns amber 10 s before this and red after it; 0 = no limit */
 	bool showCursorMarker = false;
 	bool showMarkerWhenNotZoomed = false;
 	/* Click-halo runtime state (not user settings). Used by zoominator-marker.cpp and the tick in
@@ -305,7 +308,8 @@ public:
 	struct MarkerRuntime {
 		double zHist[3] = {1.0, 1.0, 1.0}; /* last zoom readings for the halo size (median of three) */
 		int zCount = 0;
-		std::atomic<bool> flashStartedZoomed{false}; /* a click halo that began while zoomed finishes as zoomed */
+		std::atomic<bool> flashStartedZoomed{
+			false}; /* a click halo that began while zoomed finishes as zoomed */
 		bool clickHasPos = false;
 		float clickX = 0.0f;
 		float clickY = 0.0f;
@@ -313,12 +317,14 @@ public:
 		int currentOpacity = -1;
 		obs_source_t *filter = nullptr;
 		qint64 flashStartMs = 0;
-		int fadeInFrom = 0; /* opacity the new click's fade-in starts from (a halo still showing carries over) */
+		int fadeInFrom =
+			0; /* opacity the new click's fade-in starts from (a halo still showing carries over) */
 		qint64 flashHoldUntilMs = 0;
 		qint64 flashFadeOutEndMs = 0;
 	} mk;
 	/* The halo is centred on the cursor arrow (not its tip) and grows with the zoom, so it stays around the arrow. */
-	int markerOffsetX = 6;  /* where the arrow's middle is, from the reported cursor position, in capture pixels at 1x */
+	int markerOffsetX =
+		6; /* where the arrow's middle is, from the reported cursor position, in capture pixels at 1x */
 	int markerOffsetY = 10;
 	bool markerOnlyOnClick = true;
 	uint32_t markerColor = 0xFFFF0000;
@@ -409,7 +415,7 @@ private:
 	int currentMarkerOpacity(qint64 nowMs);
 	void applyZoomToScene(double t);
 	void followEdgeZoneGoal(double cursorX, double cursorY, double zoom, double zoomRamp, double canvasW,
-			       double canvasH, bool centerAnchor, double &goalX, double &goalY);
+				double canvasH, bool centerAnchor, double &goalX, double &goalY);
 
 	/* Focus spotlight (see updateFocus). Main thread only. */
 	QString focusImagePath() const;
@@ -424,8 +430,8 @@ private:
 	void updateFocus(obs_scene_t *scene, double x, double y, int opacity255, bool idle = false,
 			 int progress255 = -1);
 	double focusIdleScale() const;
-	int coneRadius(int radius) const;  /* spotlight radius after the light cone setting */
-	int coneSoftness() const;          /* edge softness after the light cone setting */
+	int coneRadius(int radius) const; /* spotlight radius after the light cone setting */
+	int coneSoftness() const;         /* edge softness after the light cone setting */
 	void hideFocusInScene(obs_scene_t *scene);
 	void hideFocusInAllScenes();
 	void updateIdleFocus(bool on);
@@ -444,17 +450,21 @@ private:
 	void refreshFrame();
 	void refreshCamRing();
 	void applyCamLayout(obs_scene_t *scene, double progress, bool force);
+
 public:
 	/* Reads the webcam's current place in the scene (centre and outer diameter, in
 	 * canvas pixels) for the dialog's "Take from OBS" buttons. Main thread. */
 	bool readCamLayout(int &x, int &y, int &size);
+
 private:
 	void hideFrameInAllScenes();
 	void refreshGuide();
+
 public:
 	/* Countdown before recording (zoominator-countdown.cpp). Main thread only, except the hotkey id. */
 	void startCountdownRecording();
 	obs_hotkey_id countdownHotkeyId = OBS_INVALID_HOTKEY_ID;
+
 private:
 	void cancelCountdown();
 	void installRecordButtonFilter();
@@ -564,7 +574,6 @@ private:
 	float targetX = 0.0f;
 	float targetY = 0.0f;
 
-
 	struct OrigState {
 		bool valid = false;
 		vec2 pos{};
@@ -598,10 +607,7 @@ private:
 
 	/* Focus blur plumbing. attach/detach are main thread only. */
 	bool wantsBlur() const { return focusEnabled && focusStyle != FocusStyle::Dim; }
-	bool wantsDim() const
-	{
-		return focusEnabled && (focusStyle != FocusStyle::Blur || blurUnavailable);
-	}
+	bool wantsDim() const { return focusEnabled && (focusStyle != FocusStyle::Blur || blurUnavailable); }
 	void attachBlurFilters();
 	/* Blur while not zoomed: filters on the target sources, owned separately from
 	 * sceneItems (which only exists while zooming). Main thread only. */
@@ -619,7 +625,7 @@ private:
 		obs_source_t *filter = nullptr; /* strong ref */
 	};
 	std::vector<TiltTarget> tiltTargets;
-	double tiltYaw = 0.0, tiltPitch = 0.0; /* smoothed, radians */
+	double tiltYaw = 0.0, tiltPitch = 0.0;              /* smoothed, radians */
 	std::atomic<double> tiltYawA{0.0}, tiltPitchA{0.0}; /* the same, readable from the graphics thread */
 	void applyTiltToIdlePoint(double &x, double &y) const;
 	qint64 tiltLastMs = 0;
