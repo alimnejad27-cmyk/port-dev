@@ -4,7 +4,6 @@
 
 #include <util/base.h>
 
-
 #include <QFont>
 #include <QFontMetrics>
 #include <QGuiApplication>
@@ -57,7 +56,8 @@ bool ZoominatorHud::excludeFromCapture()
 	static bool warned = false;
 	if (!warned) {
 		warned = true;
-		blog(LOG_WARNING, "[Zoominator] Status badge cannot be hidden from capture on this system (error %lu); not shown.",
+		blog(LOG_WARNING,
+		     "[Zoominator] Status badge cannot be hidden from capture on this system (error %lu); not shown.",
 		     set ? 0ul : (unsigned long)GetLastError());
 	}
 	return false;
@@ -111,9 +111,9 @@ void ZoominatorHud::hideBadge()
 
 void ZoominatorHud::setState(const State &state)
 {
-	if (state.zoomed == st.zoomed && state.direction == st.direction && state.flags == st.flags && state.recording == st.recording &&
-	    state.recElapsedSec == st.recElapsedSec && state.recLimitSec == st.recLimitSec &&
-	    qAbs(state.level - st.level) < 0.005)
+	if (state.zoomed == st.zoomed && state.direction == st.direction && state.flags == st.flags &&
+	    state.recording == st.recording && state.recElapsedSec == st.recElapsedSec &&
+	    state.recLimitSec == st.recLimitSec && qAbs(state.level - st.level) < 0.005)
 		return;
 	st = state;
 	resize(sizeHint());
@@ -130,12 +130,14 @@ QSize ZoominatorHud::sizeHint() const
 	fontSmall.setPointSizeF(9.0);
 	const QFontMetrics fb(fontBig), fs(fontSmall);
 	const int pad = 12;
-	const int line1 = 20 + fb.horizontalAdvance(QStringLiteral("ZOOMING OUT")) + 24 + fb.horizontalAdvance(QStringLiteral("8.00x"));
+	const int line1 = 20 + fb.horizontalAdvance(QStringLiteral("ZOOMING OUT")) + 24 +
+			  fb.horizontalAdvance(QStringLiteral("8.00x"));
 	int line2 = 0;
 	for (const auto &f : st.flags)
 		line2 += (line2 ? 14 : 0) + 20 + fs.horizontalAdvance(f.first);
 	const QString worstTime = st.recLimitSec > 0 ? QStringLiteral("000:00 / 000:00") : QStringLiteral("000:00");
-	const int line3 = 20 + fs.horizontalAdvance(QStringLiteral("NOT RECORDING")) + 24 + fs.horizontalAdvance(worstTime);
+	const int line3 =
+		20 + fs.horizontalAdvance(QStringLiteral("NOT RECORDING")) + 24 + fs.horizontalAdvance(worstTime);
 	int h = pad * 2 + fb.height();
 	if (!st.flags.isEmpty())
 		h += 4 + fs.height();
@@ -178,7 +180,8 @@ void ZoominatorHud::paintEvent(QPaintEvent *)
 	p.setFont(fontBig);
 	p.drawText(QPoint(pad + 20, pad + QFontMetrics(fontBig).ascent()), word);
 	const QString lvl = QStringLiteral("%1x").arg(st.level, 0, 'f', 2);
-	p.drawText(QPoint(width() - pad - QFontMetrics(fontBig).horizontalAdvance(lvl), pad + QFontMetrics(fontBig).ascent()),
+	p.drawText(QPoint(width() - pad - QFontMetrics(fontBig).horizontalAdvance(lvl),
+			  pad + QFontMetrics(fontBig).ascent()),
 		   lvl);
 
 	if (!st.flags.isEmpty()) {
@@ -222,7 +225,11 @@ void ZoominatorHud::paintEvent(QPaintEvent *)
 		p.drawText(QPoint(pad + 20, base), label);
 
 		if (st.recording != 0) {
-			auto mmss = [](int s) { return QStringLiteral("%1:%2").arg(s / 60, 2, 10, QLatin1Char('0')).arg(s % 60, 2, 10, QLatin1Char('0')); };
+			auto mmss = [](int s) {
+				return QStringLiteral("%1:%2")
+					.arg(s / 60, 2, 10, QLatin1Char('0'))
+					.arg(s % 60, 2, 10, QLatin1Char('0'));
+			};
 			QString time = mmss(st.recElapsedSec);
 			QColor tc(210, 210, 218);
 			if (st.recLimitSec > 0) {

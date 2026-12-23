@@ -304,7 +304,8 @@ void ZoominatorDialog::buildUi()
 			spMarkerIdleSize->setEnabled(on && chkShowMarkerWhenNotZoomed->isChecked());
 		};
 		connect(chkShowCursorMarker, &QCheckBox::toggled, this, [syncHaloFields](bool) { syncHaloFields(); });
-		connect(chkShowMarkerWhenNotZoomed, &QCheckBox::toggled, this, [syncHaloFields](bool) { syncHaloFields(); });
+		connect(chkShowMarkerWhenNotZoomed, &QCheckBox::toggled, this,
+			[syncHaloFields](bool) { syncHaloFields(); });
 		syncHaloFields();
 	}
 }
@@ -455,7 +456,6 @@ void ZoominatorDialog::buildTriggerTab()
 		chkCaretFollow->setEnabled(chkAutoTyping->isChecked());
 		connect(chkAutoTyping, &QCheckBox::toggled, chkCaretFollow, &QWidget::setEnabled);
 #endif
-
 	}
 	lay->addWidget(rowAutoWidget);
 
@@ -600,12 +600,10 @@ void ZoominatorDialog::buildZoomSection(QWidget *page, QVBoxLayout *lay)
 	wheelRow->addWidget(mkField(T("Dialog.WheelMax"), spWheelMax), 1);
 	wheelRow->addWidget(mkField(T("Dialog.WheelExit"), spWheelExit), 1);
 	lay->addLayout(wheelRow);
-	for (QWidget *w : {(QWidget *)cmbWheelMod, (QWidget *)spWheelStep, (QWidget *)spWheelMax,
-			   (QWidget *)spWheelExit})
+	for (QWidget *w :
+	     {(QWidget *)cmbWheelMod, (QWidget *)spWheelStep, (QWidget *)spWheelMax, (QWidget *)spWheelExit})
 		connect(chkWheelZoom, &QCheckBox::toggled, w, &QWidget::setEnabled);
 	lay->addSpacing(12);
-
-
 }
 
 void ZoominatorDialog::buildMouseFollowSection(QWidget *page, QVBoxLayout *lay)
@@ -668,7 +666,6 @@ void ZoominatorDialog::buildMouseFollowSection(QWidget *page, QVBoxLayout *lay)
 		[syncFollowOnlyFields](int) { syncFollowOnlyFields(); });
 	connect(chkCenterFocus, &QCheckBox::toggled, this, [syncFollowOnlyFields](bool) { syncFollowOnlyFields(); });
 	syncFollowOnlyFields();
-
 }
 
 void ZoominatorDialog::buildCanvasSection(QWidget *page, QVBoxLayout *lay)
@@ -685,7 +682,6 @@ void ZoominatorDialog::buildCanvasSection(QWidget *page, QVBoxLayout *lay)
 	chkIdleFollowX = new QCheckBox(T("Dialog.IdleFollowX"), page);
 	chkIdleFollowX->setToolTip(T("Dialog.IdleFollowXTooltip"));
 	lay->addWidget(chkIdleFollowX);
-
 }
 
 void ZoominatorDialog::buildTilt3dSection(QWidget *page, QVBoxLayout *lay)
@@ -729,7 +725,6 @@ void ZoominatorDialog::buildTilt3dSection(QWidget *page, QVBoxLayout *lay)
 	for (QWidget *w : {(QWidget *)spTiltX, (QWidget *)spTiltY, (QWidget *)spTiltPersp, (QWidget *)chkTiltInvert,
 			   (QWidget *)chkTiltInZoom})
 		connect(chkTilt3d, &QCheckBox::toggled, w, &QWidget::setEnabled);
-
 }
 
 void ZoominatorDialog::buildCursorHaloSection(QWidget *page, QVBoxLayout *lay)
@@ -800,7 +795,6 @@ void ZoominatorDialog::buildCursorHaloSection(QWidget *page, QVBoxLayout *lay)
 	haloOffRow->addWidget(mkField(T("Dialog.HaloOffsetY"), spMarkerOffY), 1);
 	haloOffRow->addWidget(btnMarkerOffReset, 0, Qt::AlignBottom);
 	lay->addLayout(haloOffRow);
-
 }
 
 void ZoominatorDialog::buildFrameSection(QWidget *page, QVBoxLayout *lay)
@@ -912,7 +906,6 @@ void ZoominatorDialog::buildFrameSection(QWidget *page, QVBoxLayout *lay)
 	connect(cmbFrameBgMode, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
 		[syncFrameFields](int) { syncFrameFields(); });
 	syncFrameFields();
-
 }
 
 void ZoominatorDialog::buildCamRingSection(QWidget *page, QVBoxLayout *lay)
@@ -1146,7 +1139,6 @@ void ZoominatorDialog::buildCamRingSection(QWidget *page, QVBoxLayout *lay)
 	connect(chkCamRainbow, &QCheckBox::toggled, this, [syncCamFields](bool) { syncCamFields(); });
 	connect(chkCamShadow, &QCheckBox::toggled, this, [syncCamFields](bool) { syncCamFields(); });
 	syncCamFields();
-
 }
 
 void ZoominatorDialog::buildFocusSection(QWidget *page, QVBoxLayout *lay)
@@ -1286,7 +1278,6 @@ void ZoominatorDialog::buildFocusSection(QWidget *page, QVBoxLayout *lay)
 	connect(cmbFocusStyle, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
 		[syncFocusFields](int) { syncFocusFields(); });
 	syncFocusFields();
-
 }
 
 void ZoominatorDialog::buildCountdownSection(QWidget *page, QVBoxLayout *lay)
@@ -1305,7 +1296,6 @@ void ZoominatorDialog::buildCountdownSection(QWidget *page, QVBoxLayout *lay)
 	chkCountdownDefault->setToolTip(T("Dialog.CountdownDefaultTooltip"));
 	lay->addWidget(chkCountdownDefault);
 	lay->addSpacing(10);
-
 }
 
 void ZoominatorDialog::buildStatusHudSection(QWidget *page, QVBoxLayout *lay)
@@ -1339,7 +1329,6 @@ void ZoominatorDialog::buildStatusHudSection(QWidget *page, QVBoxLayout *lay)
 		spRecLimit->setEnabled(on);
 	});
 	lay->addSpacing(10);
-
 }
 
 void ZoominatorDialog::buildSoundSection(QWidget *page, QVBoxLayout *lay)
@@ -1353,8 +1342,8 @@ void ZoominatorDialog::buildSoundSection(QWidget *page, QVBoxLayout *lay)
 	lay->addSpacing(6);
 
 	{
-		static const char *labels[ZoominatorController::kSoundSlots] = {"Dialog.SoundZoomIn", "Dialog.SoundZoomOut",
-										  "Dialog.SoundTyping", "Dialog.SoundClick"};
+		static const char *labels[ZoominatorController::kSoundSlots] = {
+			"Dialog.SoundZoomIn", "Dialog.SoundZoomOut", "Dialog.SoundTyping", "Dialog.SoundClick"};
 		for (int i = 0; i < ZoominatorController::kSoundSlots; ++i) {
 			auto *row = new QWidget(page);
 			auto *h = new QHBoxLayout(row);
@@ -1409,7 +1398,6 @@ void ZoominatorDialog::buildSoundSection(QWidget *page, QVBoxLayout *lay)
 		connect(chkSoundOn[i], &QCheckBox::toggled, this, [syncSoundFields](bool) { syncSoundFields(); });
 	syncSoundFields();
 	lay->addSpacing(10);
-
 }
 
 void ZoominatorDialog::buildCursorRingSection(QWidget *page, QVBoxLayout *lay)
@@ -1461,10 +1449,10 @@ void ZoominatorDialog::buildCursorRingSection(QWidget *page, QVBoxLayout *lay)
 		spCursorRingSec->setEnabled(on && rb);
 	};
 	connect(chkCursorRing, &QCheckBox::toggled, this, [syncCursorRingFields](bool) { syncCursorRingFields(); });
-	connect(chkCursorRingRainbow, &QCheckBox::toggled, this, [syncCursorRingFields](bool) { syncCursorRingFields(); });
+	connect(chkCursorRingRainbow, &QCheckBox::toggled, this,
+		[syncCursorRingFields](bool) { syncCursorRingFields(); });
 	syncCursorRingFields();
 	lay->addSpacing(10);
-
 }
 
 void ZoominatorDialog::buildKeyDisplaySection(QWidget *page, QVBoxLayout *lay)
@@ -1563,7 +1551,6 @@ void ZoominatorDialog::buildKeyDisplaySection(QWidget *page, QVBoxLayout *lay)
 		rebuildKeyIgnoreChips();
 	});
 	lay->addSpacing(10);
-
 }
 
 void ZoominatorDialog::buildGuideSection(QWidget *page, QVBoxLayout *lay)
@@ -1593,11 +1580,11 @@ void ZoominatorDialog::buildGuideSection(QWidget *page, QVBoxLayout *lay)
 	guideRow->addWidget(mkField(T("Dialog.GuideRight"), spGuideRight), 1);
 	lay->addLayout(guideRow);
 	connect(chkGuide, &QCheckBox::toggled, this, [this](bool on) {
-		for (QWidget *w : {(QWidget *)spGuideTop, (QWidget *)spGuideBottom, (QWidget *)spGuideLeft, (QWidget *)spGuideRight})
+		for (QWidget *w :
+		     {(QWidget *)spGuideTop, (QWidget *)spGuideBottom, (QWidget *)spGuideLeft, (QWidget *)spGuideRight})
 			w->setEnabled(on);
 	});
 	lay->addSpacing(10);
-
 }
 
 void ZoominatorDialog::buildDeveloperSection(QWidget *page, QVBoxLayout *lay)
@@ -1606,7 +1593,6 @@ void ZoominatorDialog::buildDeveloperSection(QWidget *page, QVBoxLayout *lay)
 
 	chkDebug = new QCheckBox(T("Dialog.EnableDebugLogging"), page);
 	lay->addWidget(chkDebug);
-
 }
 
 void ZoominatorDialog::buildPresetsTab()
@@ -1726,7 +1712,8 @@ static QIcon strokeIcon(const QWidget *w, bool plus)
 		pm.fill(Qt::transparent);
 		QPainter p(&pm);
 		p.setRenderHint(QPainter::Antialiasing, true);
-		QPen pen(w->palette().color(enabled ? QPalette::Active : QPalette::Disabled, QPalette::ButtonText), 1.8);
+		QPen pen(w->palette().color(enabled ? QPalette::Active : QPalette::Disabled, QPalette::ButtonText),
+			 1.8);
 		pen.setCapStyle(Qt::RoundCap);
 		p.setPen(pen);
 		const qreal a = plus ? 2.0 : 3.5, b = px - a, m = px / 2.0;
@@ -1757,7 +1744,8 @@ void ZoominatorDialog::rebuildKeyIgnoreChips()
 		/* A chip is a framed key name with its own small remove button; only that button removes the key. */
 		auto *chip = new QFrame(this);
 		chip->setObjectName(QStringLiteral("keyIgnoreChip"));
-		chip->setStyleSheet(QStringLiteral("#keyIgnoreChip { border: 1px solid #6e6e78; border-radius: 6px; }"));
+		chip->setStyleSheet(
+			QStringLiteral("#keyIgnoreChip { border: 1px solid #6e6e78; border-radius: 6px; }"));
 		chip->setEnabled(chkKeyDisplay->isChecked());
 		auto *row = new QHBoxLayout(chip);
 		row->setContentsMargins(10, 2, 3, 2);
@@ -1822,7 +1810,8 @@ void ZoominatorDialog::populateSourcesTab()
 					if (!name || !*name)
 						return true;
 
-					if (strcmp(name, "Zoominator Cursor Marker") == 0 || strcmp(name, "Zoominator Focus Dim") == 0)
+					if (strcmp(name, "Zoominator Cursor Marker") == 0 ||
+					    strcmp(name, "Zoominator Focus Dim") == 0)
 						return true;
 
 					const QString qname = QString::fromUtf8(name);
@@ -2099,8 +2088,8 @@ void ZoominatorDialog::loadFromController()
 		spTiltPersp->setValue(c.tilt3dPerspective);
 		chkTiltInvert->setChecked(c.tilt3dInvert);
 		chkTiltInZoom->setChecked(c.tilt3dInZoom);
-		for (QWidget *w : {(QWidget *)spTiltX, (QWidget *)spTiltY, (QWidget *)spTiltPersp, (QWidget *)chkTiltInvert,
-				   (QWidget *)chkTiltInZoom})
+		for (QWidget *w : {(QWidget *)spTiltX, (QWidget *)spTiltY, (QWidget *)spTiltPersp,
+				   (QWidget *)chkTiltInvert, (QWidget *)chkTiltInZoom})
 			w->setEnabled(c.tilt3dEnabled);
 		chkShowCursorMarker->setChecked(c.showCursorMarker);
 		chkShowMarkerWhenNotZoomed->setChecked(c.showMarkerWhenNotZoomed);
@@ -2217,7 +2206,8 @@ void ZoominatorDialog::loadFromController()
 		spGuideBottom->setValue(c.guideBottomPx);
 		spGuideLeft->setValue(c.guideLeftPx);
 		spGuideRight->setValue(c.guideRightPx);
-		for (QWidget *w : {(QWidget *)spGuideTop, (QWidget *)spGuideBottom, (QWidget *)spGuideLeft, (QWidget *)spGuideRight})
+		for (QWidget *w :
+		     {(QWidget *)spGuideTop, (QWidget *)spGuideBottom, (QWidget *)spGuideLeft, (QWidget *)spGuideRight})
 			w->setEnabled(c.guideEnabled);
 		chkStatusHud->setChecked(c.showStatusHud);
 		cmbStatusHudCorner->setCurrentIndex(std::clamp(c.statusHudCorner, 0, 3));
@@ -2451,7 +2441,8 @@ void ZoominatorDialog::rebuildPresetRows()
 				continue;
 			const QString id = pi.id;
 			auto *edit = new QLineEdit(pi.name, host);
-			edit->setPlaceholderText(T(horizontal ? "Dialog.Presets.Horizontal" : "Dialog.Presets.Vertical"));
+			edit->setPlaceholderText(
+				T(horizontal ? "Dialog.Presets.Horizontal" : "Dialog.Presets.Vertical"));
 			edit->setToolTip(T("Dialog.Presets.NameTooltip"));
 			edit->setMinimumWidth(180);
 			const bool isMain = (id == QLatin1String("v1") || id == QLatin1String("h1"));
@@ -2467,7 +2458,8 @@ void ZoominatorDialog::rebuildPresetRows()
 			auto *bFit = new QPushButton(T("Dialog.Presets.Fit"), host);
 			bFit->setToolTip(T("Dialog.Presets.FitTooltip"));
 			auto *bDel = new QPushButton(T("Dialog.Presets.Delete"), host);
-			bDel->setToolTip(T(isMain ? "Dialog.Presets.DeleteMainTooltip" : "Dialog.Presets.DeleteTooltip"));
+			bDel->setToolTip(
+				T(isMain ? "Dialog.Presets.DeleteMainTooltip" : "Dialog.Presets.DeleteTooltip"));
 			bDel->setEnabled(!isMain);
 			auto *row = new QHBoxLayout;
 			row->setSpacing(8);
@@ -2479,9 +2471,11 @@ void ZoominatorDialog::rebuildPresetRows()
 			vl->addLayout(row);
 
 			if (!isMain)
-				connect(edit, &QLineEdit::editingFinished, this,
-					[id, edit]() { ZoominatorController::instance().renamePreset(id, edit->text()); });
-			connect(bRestore, &QPushButton::clicked, this, [this, id, horizontal]() { applyPreset(id, horizontal); });
+				connect(edit, &QLineEdit::editingFinished, this, [id, edit]() {
+					ZoominatorController::instance().renamePreset(id, edit->text());
+				});
+			connect(bRestore, &QPushButton::clicked, this,
+				[this, id, horizontal]() { applyPreset(id, horizontal); });
 			connect(bSave, &QPushButton::clicked, this, [this, id, horizontal, edit, isMain]() {
 				if (!isMain)
 					ZoominatorController::instance().renamePreset(id, edit->text());
@@ -2504,7 +2498,8 @@ void ZoominatorDialog::rebuildPresetRows()
 				if (nm.isEmpty())
 					nm = T(horizontal ? "Dialog.Presets.Horizontal" : "Dialog.Presets.Vertical");
 				if (QMessageBox::question(this, T("Dialog.Presets.Delete"),
-							  QString(T("Dialog.Presets.DeleteConfirm")).arg(nm)) != QMessageBox::Yes)
+							  QString(T("Dialog.Presets.DeleteConfirm")).arg(nm)) !=
+				    QMessageBox::Yes)
 					return;
 				ZoominatorController::instance().removePreset(id);
 				rebuildPresetRows();
@@ -2585,7 +2580,8 @@ void ZoominatorDialog::applyPreset(const QString &id, bool horizontal)
 	}
 
 	applyToController();
-	lblStatus->setText(QString(T(horizontal ? "Dialog.Presets.AppliedHorizontal" : "Dialog.Presets.AppliedVertical")) + note);
+	lblStatus->setText(
+		QString(T(horizontal ? "Dialog.Presets.AppliedHorizontal" : "Dialog.Presets.AppliedVertical")) + note);
 }
 
 static_assert(ZoominatorController::kSoundSlots == 4, "the dialog keeps four sound rows");
@@ -2594,7 +2590,8 @@ static const char *kSoundBase[ZoominatorController::kSoundSlots] = {"zoom_in", "
 static void removeSoundFiles(const QString &dir, int slot)
 {
 	QDir d(dir);
-	const QStringList old = d.entryList(QStringList() << (QString::fromLatin1(kSoundBase[slot]) + ".*"), QDir::Files);
+	const QStringList old =
+		d.entryList(QStringList() << (QString::fromLatin1(kSoundBase[slot]) + ".*"), QDir::Files);
 	for (const QString &f : old)
 		QFile::remove(d.filePath(f));
 }

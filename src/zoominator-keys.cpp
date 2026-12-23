@@ -37,7 +37,7 @@ void ZoominatorController::showKeyLabel(const QString &label)
 	/* Room for the "+" between two key caps, with some air on both sides of it. */
 	const double gap = (double)fm.horizontalAdvance(QStringLiteral("+")) + textPx * 0.6;
 	const double radius = textPx * 0.3;
-	const double lift = std::max(3.0, textPx * 0.1); /* the visible thickness (front face) of a key cap */
+	const double lift = std::max(3.0, textPx * 0.1);    /* the visible thickness (front face) of a key cap */
 	const double margin = std::max(6.0, textPx * 0.45); /* room for the soft shadow */
 
 	const double capH = fm.height() + 2.0 * padY;
@@ -70,7 +70,8 @@ void ZoominatorController::showKeyLabel(const QString &label)
 			for (int s = 1; s <= 7; ++s) {
 				const double grow = textPx * 0.045 * s;
 				p.setBrush(QColor(0, 0, 0, 20));
-				p.drawRoundedRect(base.adjusted(-grow, -grow * 0.4, grow, grow * 1.3), radius + grow, radius + grow);
+				p.drawRoundedRect(base.adjusted(-grow, -grow * 0.4, grow, grow * 1.3), radius + grow,
+						  radius + grow);
 			}
 
 			/* The front face (thickness) of the key. */

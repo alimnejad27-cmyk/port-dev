@@ -33,7 +33,7 @@ struct FrameData {
 	gs_effect_t *effect = nullptr;
 	gs_eparam_t *pCanvas = nullptr;
 	gs_eparam_t *pRect = nullptr;
-	gs_eparam_t *pTilt = nullptr; /* optional */
+	gs_eparam_t *pTilt = nullptr;      /* optional */
 	gs_eparam_t *pTiltPivot = nullptr; /* optional */
 	gs_eparam_t *pRadius = nullptr;
 	gs_eparam_t *pBorder = nullptr;

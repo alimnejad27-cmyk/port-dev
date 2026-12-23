@@ -113,7 +113,8 @@ bool caretFromUia(IUIAutomation *ua, POINT &out)
 	IUnknown *unk = nullptr;
 	if (SUCCEEDED(el->GetCurrentPattern(UIA_TextPatternId, &unk)) && unk) {
 		IUIAutomationTextPattern *tp = nullptr;
-		if (SUCCEEDED(unk->QueryInterface(__uuidof(IUIAutomationTextPattern), reinterpret_cast<void **>(&tp))) &&
+		if (SUCCEEDED(
+			    unk->QueryInterface(__uuidof(IUIAutomationTextPattern), reinterpret_cast<void **>(&tp))) &&
 		    tp) {
 			IUIAutomationTextRangeArray *sel = nullptr;
 			int len = 0;

@@ -294,7 +294,6 @@ void ZoominatorController::finishWheelZoomGesture()
 	emit settingsChanged();
 }
 
-
 /* Maps linear animation progress 0..1 to eased progress. Only Punch can leave
  * the 0..1 range (a small overshoot on the way in); callers that interpolate
  * positions rather than scale must clamp. */
@@ -359,13 +358,11 @@ static inline double apply_easing(ZoominatorController::ZoomEasing easing, doubl
 	return smoothstep(t);
 }
 
-
 ZoominatorController &ZoominatorController::instance()
 {
 	static ZoominatorController inst;
 	return inst;
 }
-
 
 ZoominatorController::ZoominatorController()
 {
@@ -391,7 +388,6 @@ ZoominatorController::~ZoominatorController()
 {
 	markerSource = nullptr;
 }
-
 
 void ZoominatorController::initialize()
 {
@@ -489,7 +485,6 @@ void ZoominatorController::showDialog()
 	dialog->raise();
 	dialog->activateWindow();
 }
-
 
 void ZoominatorController::rebuildRuntimeHooks()
 {
@@ -595,7 +590,6 @@ void ZoominatorController::resetState()
 		obs_source_release(sceneSource);
 	}
 }
-
 
 /* Where the follow easing should head for. Without an edge zone that is the cursor itself. With one, the view
  * holds still while the cursor is inside its inner rectangle and gives way by just the overshoot once the cursor
@@ -776,7 +770,8 @@ void ZoominatorController::applyZoomToScene(double t)
 
 			const double effectiveSpeed = clampd(followSpeed, 0.25, 30.0);
 			if (dist > 0.01) {
-				const double response = 1.0 - std::exp(-(2.0 + effectiveSpeed * 1.35) * tickDeltaSeconds);
+				const double response =
+					1.0 - std::exp(-(2.0 + effectiveSpeed * 1.35) * tickDeltaSeconds);
 				const double step = clampd(response, 0.01, 0.92);
 				followX = (float)((double)followX + dx * step);
 				followY = (float)((double)followY + dy * step);
@@ -904,7 +899,8 @@ void ZoominatorController::applyZoomToScene(double t)
 					panHasPos = true;
 				} else {
 					const double speed = clampd(followSpeed, 0.25, 30.0);
-					const double resp = clampd(1.0 - std::exp(-(2.0 + speed * 1.35) * tickDeltaSeconds), 0.01, 0.92);
+					const double resp = clampd(
+						1.0 - std::exp(-(2.0 + speed * 1.35) * tickDeltaSeconds), 0.01, 0.92);
 					panFollowX += ((double)mx - panFollowX) * resp;
 				}
 			}
@@ -929,9 +925,9 @@ void ZoominatorController::applyZoomToScene(double t)
 			pendingMarkerVisible = showCursorMarker && markerHasPoint;
 			pendingMarkerZ = z;
 			pendingMarkerZ = z;
-		pendingMarkerX = (double)anchorX + ((double)markerSceneX - (double)fx) * z + offsetX;
+			pendingMarkerX = (double)anchorX + ((double)markerSceneX - (double)fx) * z + offsetX;
 			pendingMarkerY = (double)anchorY + ((double)markerSceneY - (double)fy) * z + offsetY;
-				pendingFocusVisible = focusEnabled && mapped && snapInside;
+			pendingFocusVisible = focusEnabled && mapped && snapInside;
 			pendingFocusFresh = true;
 			pendingCursorVisible = cursorRingEnabled && mapped && snapInside;
 			pendingCursorZ = z;
@@ -939,7 +935,7 @@ void ZoominatorController::applyZoomToScene(double t)
 			pendingCursorY = (double)anchorY + ((double)my - (double)fy) * z + offsetY;
 			pendingFocusX = (double)anchorX + ((double)mx - (double)fx) * z + offsetX;
 			pendingFocusY = (double)anchorY + ((double)my - (double)fy) * z + offsetY;
-				pendingFocusOpacity = (int)std::lround(ttA * 255.0);
+			pendingFocusOpacity = (int)std::lround(ttA * 255.0);
 			return;
 		}
 	}
@@ -996,14 +992,18 @@ void ZoominatorController::applyZoomToScene(double t)
 			if (showFocusWhenNotZoomed) {
 				/* Stays fully on and only the radius eases between the two sizes. */
 				const double idleS = focusIdleScale();
-				const double rad = (double)coneRadius(focusIdleRadius) + ((double)coneRadius(focusRadius) - (double)coneRadius(focusIdleRadius)) * ttA;
+				const double rad =
+					(double)coneRadius(focusIdleRadius) +
+					((double)coneRadius(focusRadius) - (double)coneRadius(focusIdleRadius)) * ttA;
 				const double softK = idleS + (1.0 - idleS) * ttA;
 				zoominator_blur::setParams(state.blurFilter, cxSrc, cySrc, (float)rad / shown,
 							   (float)(coneSoftness() * softK) / shown, blurSrc,
 							   on ? 1.0f : 0.0f);
 			} else {
-				zoominator_blur::setParams(state.blurFilter, cxSrc, cySrc, (float)coneRadius(focusRadius) / shown,
-							   (float)coneSoftness() / shown, blurSrc, on ? (float)ttA : 0.0f);
+				zoominator_blur::setParams(state.blurFilter, cxSrc, cySrc,
+							   (float)coneRadius(focusRadius) / shown,
+							   (float)coneSoftness() / shown, blurSrc,
+							   on ? (float)ttA : 0.0f);
 			}
 		}
 	}
@@ -1070,7 +1070,8 @@ void ZoominatorController::onTick()
 	checkAutoIdle();
 	updateTilt();
 
-	if (pendingFit && !zoomActive.load(std::memory_order_acquire) && !pendingFinish.load(std::memory_order_acquire)) {
+	if (pendingFit && !zoomActive.load(std::memory_order_acquire) &&
+	    !pendingFinish.load(std::memory_order_acquire)) {
 		pendingFit = false;
 		fitScreenNow();
 	}
@@ -1115,13 +1116,11 @@ void ZoominatorController::onTick()
 		obs_source_t *sceneSource = obs_frontend_get_current_scene();
 		if (obs_scene_t *scene = sceneSource ? obs_scene_from_source(sceneSource) : nullptr) {
 			const int opacity = currentMarkerOpacity(nowMs);
-			if (showCursorMarker && opacity > 0)
-				{
+			if (showCursorMarker && opacity > 0) {
 				double hx = mk.clickX, hy = mk.clickY;
 				applyTiltToIdlePoint(hx, hy);
 				updateMarkerPosition(scene, hx, hy, opacity, 1.0);
-			}
-			else
+			} else
 				hideMarkerInScene(scene);
 		}
 		if (sceneSource)
@@ -1169,7 +1168,8 @@ void ZoominatorController::onTick()
 				st.extSeen = false;
 				continue;
 			}
-			if (st.extSeen && nearly_equal_vec2(lp, st.extPos) && nearly_equal_vec2(ls, st.extScale, kScaleEpsilon))
+			if (st.extSeen && nearly_equal_vec2(lp, st.extPos) &&
+			    nearly_equal_vec2(ls, st.extScale, kScaleEpsilon))
 				adopt = true;
 			st.extSeen = true;
 			st.extPos = lp;
@@ -1248,8 +1248,8 @@ void ZoominatorController::onTick()
 		{
 			/* At 1x (sideways follow) the ring obeys "also when not zoomed". */
 			const bool ringZoomed = zoomedView() || animT > 0.001;
-			zoominator_cursorfx::setCursor(cursorVisible && (cursorRingIdle || ringZoomed), cursorX, cursorY,
-						       std::max(1.0, cursorZ));
+			zoominator_cursorfx::setCursor(cursorVisible && (cursorRingIdle || ringZoomed), cursorX,
+						       cursorY, std::max(1.0, cursorZ));
 		}
 		const bool keepIdle = showFocusWhenNotZoomed && wantsDim();
 		if (wantsDim() && focusVisible && (focusOpacity > 0 || keepIdle)) {
@@ -1264,8 +1264,9 @@ void ZoominatorController::onTick()
 
 		/* The engine also runs at 1x (sideways follow), which is not zoomed: there the halo obeys "Show halo
 		 * when not zoomed" and uses the not-zoomed size. */
-		const bool zoomedNow = zoomedView() || animT > 0.001 || (mk.flashStartedZoomed.load(std::memory_order_relaxed) &&
-					   isMarkerFlashActive(QDateTime::currentMSecsSinceEpoch()));
+		const bool zoomedNow = zoomedView() || animT > 0.001 ||
+				       (mk.flashStartedZoomed.load(std::memory_order_relaxed) &&
+					isMarkerFlashActive(QDateTime::currentMSecsSinceEpoch()));
 		if (showCursorMarker && markerVisible && (zoomedNow || showMarkerWhenNotZoomed)) {
 			const int opacity = currentMarkerOpacity(QDateTime::currentMSecsSinceEpoch());
 			if (opacity > 0)
@@ -1416,7 +1417,6 @@ void ZoominatorController::finishZoomOnMainThread()
 	if (staleRef)
 		obs_source_release(staleRef);
 }
-
 
 void ZoominatorController::refreshHud()
 {

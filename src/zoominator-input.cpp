@@ -201,23 +201,41 @@ static QString key_display_name(int vk)
 	if (vk >= VK_F1 && vk <= VK_F24)
 		return QStringLiteral("F%1").arg(vk - VK_F1 + 1);
 	switch (vk) {
-	case VK_RETURN: return QStringLiteral("Enter");
-	case VK_SPACE: return QStringLiteral("Space");
-	case VK_BACK: return QStringLiteral("Backspace");
-	case VK_TAB: return QStringLiteral("Tab");
-	case VK_ESCAPE: return QStringLiteral("Esc");
-	case VK_DELETE: return QStringLiteral("Del");
-	case VK_INSERT: return QStringLiteral("Ins");
-	case VK_HOME: return QStringLiteral("Home");
-	case VK_END: return QStringLiteral("End");
-	case VK_PRIOR: return QStringLiteral("PgUp");
-	case VK_NEXT: return QStringLiteral("PgDn");
-	case VK_LEFT: return QStringLiteral("\u2190");
-	case VK_UP: return QStringLiteral("\u2191");
-	case VK_RIGHT: return QStringLiteral("\u2192");
-	case VK_DOWN: return QStringLiteral("\u2193");
-	case VK_SNAPSHOT: return QStringLiteral("PrtSc");
-	case VK_CAPITAL: case VK_NUMLOCK: case VK_SCROLL:
+	case VK_RETURN:
+		return QStringLiteral("Enter");
+	case VK_SPACE:
+		return QStringLiteral("Space");
+	case VK_BACK:
+		return QStringLiteral("Backspace");
+	case VK_TAB:
+		return QStringLiteral("Tab");
+	case VK_ESCAPE:
+		return QStringLiteral("Esc");
+	case VK_DELETE:
+		return QStringLiteral("Del");
+	case VK_INSERT:
+		return QStringLiteral("Ins");
+	case VK_HOME:
+		return QStringLiteral("Home");
+	case VK_END:
+		return QStringLiteral("End");
+	case VK_PRIOR:
+		return QStringLiteral("PgUp");
+	case VK_NEXT:
+		return QStringLiteral("PgDn");
+	case VK_LEFT:
+		return QStringLiteral("\u2190");
+	case VK_UP:
+		return QStringLiteral("\u2191");
+	case VK_RIGHT:
+		return QStringLiteral("\u2192");
+	case VK_DOWN:
+		return QStringLiteral("\u2193");
+	case VK_SNAPSHOT:
+		return QStringLiteral("PrtSc");
+	case VK_CAPITAL:
+	case VK_NUMLOCK:
+	case VK_SCROLL:
 		return QString();
 	default:
 		break;
@@ -303,11 +321,13 @@ LRESULT CALLBACK ZoominatorController::kb_hook_proc(int nCode, WPARAM wParam, LP
 			g_ctl->toggleFocusRuntime();
 		}
 		if (down && g_ctl->focusOnBinding.valid && vk_matches(vk, g_ctl->focusOnBinding.vk) &&
-		    mods_current(g_ctl->focusOnBinding.ctrl, g_ctl->focusOnBinding.alt, g_ctl->focusOnBinding.shift, g_ctl->focusOnBinding.win)) {
+		    mods_current(g_ctl->focusOnBinding.ctrl, g_ctl->focusOnBinding.alt, g_ctl->focusOnBinding.shift,
+				 g_ctl->focusOnBinding.win)) {
 			g_ctl->setFocusRuntime(true);
 		}
 		if (down && g_ctl->focusOffBinding.valid && vk_matches(vk, g_ctl->focusOffBinding.vk) &&
-		    mods_current(g_ctl->focusOffBinding.ctrl, g_ctl->focusOffBinding.alt, g_ctl->focusOffBinding.shift, g_ctl->focusOffBinding.win)) {
+		    mods_current(g_ctl->focusOffBinding.ctrl, g_ctl->focusOffBinding.alt, g_ctl->focusOffBinding.shift,
+				 g_ctl->focusOffBinding.win)) {
 			g_ctl->setFocusRuntime(false);
 		}
 
@@ -413,10 +433,13 @@ LRESULT CALLBACK ZoominatorController::mouse_hook_proc(int nCode, WPARAM wParam,
 
 		if (down) {
 			g_ctl->captureMarkerClickPosition();
-			QMetaObject::invokeMethod(g_ctl, [] {
-				if (g_ctl)
-					g_ctl->onClickSound();
-			}, Qt::QueuedConnection);
+			QMetaObject::invokeMethod(
+				g_ctl,
+				[] {
+					if (g_ctl)
+						g_ctl->onClickSound();
+				},
+				Qt::QueuedConnection);
 		}
 
 		if (down && g_ctl->triggerType == "auto" && g_ctl->autoOnClick)
@@ -546,18 +569,20 @@ CGEventRef ZoominatorController::eventTapCallback(CGEventTapProxy proxy, CGEvent
 			ctl->toggleFocusRuntime();
 		}
 		if (down && ctl->focusOnBinding.valid && vk_matches(keycode, ctl->focusOnBinding.vk) &&
-		    mods_current(ctl->focusOnBinding.ctrl, ctl->focusOnBinding.alt, ctl->focusOnBinding.shift, ctl->focusOnBinding.win)) {
+		    mods_current(ctl->focusOnBinding.ctrl, ctl->focusOnBinding.alt, ctl->focusOnBinding.shift,
+				 ctl->focusOnBinding.win)) {
 			ctl->setFocusRuntime(true);
 		}
 		if (down && ctl->focusOffBinding.valid && vk_matches(keycode, ctl->focusOffBinding.vk) &&
-		    mods_current(ctl->focusOffBinding.ctrl, ctl->focusOffBinding.alt, ctl->focusOffBinding.shift, ctl->focusOffBinding.win)) {
+		    mods_current(ctl->focusOffBinding.ctrl, ctl->focusOffBinding.alt, ctl->focusOffBinding.shift,
+				 ctl->focusOffBinding.win)) {
 			ctl->setFocusRuntime(false);
 		}
 
 		if (ctl->triggerType == "auto") {
 			const CGEventFlags flags = CGEventGetFlags(event);
-			const bool shortcut =
-				(flags & (kCGEventFlagMaskCommand | kCGEventFlagMaskControl | kCGEventFlagMaskAlternate)) != 0;
+			const bool shortcut = (flags & (kCGEventFlagMaskCommand | kCGEventFlagMaskControl |
+							kCGEventFlagMaskAlternate)) != 0;
 			if (down && ctl->autoOnTyping && !shortcut)
 				ctl->onAutoActivity(true);
 			return event;
@@ -761,8 +786,8 @@ void ZoominatorController::processXInput2Events()
 				manualZoomIn();
 			}
 			if (down && manualZoomOutBinding.valid && vk_matches((int)sym, manualZoomOutBinding.vk) &&
-			    mods_current(manualZoomOutBinding.ctrl, manualZoomOutBinding.alt, manualZoomOutBinding.shift,
-					 manualZoomOutBinding.win)) {
+			    mods_current(manualZoomOutBinding.ctrl, manualZoomOutBinding.alt,
+					 manualZoomOutBinding.shift, manualZoomOutBinding.win)) {
 				manualZoomOut();
 			}
 			if (down && focusToggleBinding.valid && vk_matches((int)sym, focusToggleBinding.vk) &&
@@ -771,11 +796,13 @@ void ZoominatorController::processXInput2Events()
 				toggleFocusRuntime();
 			}
 			if (down && focusOnBinding.valid && vk_matches((int)sym, focusOnBinding.vk) &&
-			    mods_current(focusOnBinding.ctrl, focusOnBinding.alt, focusOnBinding.shift, focusOnBinding.win)) {
+			    mods_current(focusOnBinding.ctrl, focusOnBinding.alt, focusOnBinding.shift,
+					 focusOnBinding.win)) {
 				setFocusRuntime(true);
 			}
 			if (down && focusOffBinding.valid && vk_matches((int)sym, focusOffBinding.vk) &&
-			    mods_current(focusOffBinding.ctrl, focusOffBinding.alt, focusOffBinding.shift, focusOffBinding.win)) {
+			    mods_current(focusOffBinding.ctrl, focusOffBinding.alt, focusOffBinding.shift,
+					 focusOffBinding.win)) {
 				setFocusRuntime(false);
 			}
 
@@ -902,12 +929,11 @@ bool ZoominatorController::triggerMatchesMouse(unsigned int msg, unsigned short 
 #endif
 }
 
-
 bool ZoominatorController::needsKeyboardHook() const
 {
 	return triggerType == "keyboard" || followToggleHkValid || manualZoomInBinding.valid ||
-	       manualZoomOutBinding.valid || focusToggleBinding.valid || focusOnBinding.valid || focusOffBinding.valid ||
-	       (triggerType == "auto" && autoOnTyping) || keyDisplayEnabled;
+	       manualZoomOutBinding.valid || focusToggleBinding.valid || focusOnBinding.valid ||
+	       focusOffBinding.valid || (triggerType == "auto" && autoOnTyping) || keyDisplayEnabled;
 }
 
 bool ZoominatorController::needsMouseHook() const

@@ -71,7 +71,6 @@ ZoominatorController::FocusStyle ZoominatorController::focusStyleFromString(cons
 	return FocusStyle::Dim;
 }
 
-
 QString ZoominatorController::configPath() const
 {
 	char *path = obs_module_config_path("zoominator.json");
@@ -91,7 +90,6 @@ QString ZoominatorController::markerImagePath() const
 	bfree(path);
 	return p;
 }
-
 
 /* Simple settings that are just "a number or a switch saved under a key". One line per setting here replaces three
  * copies (default, load, save). Settings that need special handling stay written out by hand in loadSettings /
@@ -131,13 +129,15 @@ constexpr ScalarSetting kScalarSettings[] = {
 	{"key_display_size", nullptr, &ZoominatorController::keyDisplaySize, nullptr, nullptr, 64, 24, 160},
 	{"key_display_y_pct", nullptr, &ZoominatorController::keyDisplayYPct, nullptr, nullptr, 58, 5, 95},
 	{"key_display_sec", nullptr, nullptr, nullptr, &ZoominatorController::keyDisplaySec, 1.7, 0.5, 10.0},
-	{"countdown_default_record", &ZoominatorController::countdownOnDefaultRecord, nullptr, nullptr, nullptr, 0, 0, 1},
+	{"countdown_default_record", &ZoominatorController::countdownOnDefaultRecord, nullptr, nullptr, nullptr, 0, 0,
+	 1},
 	{"countdown_sec", nullptr, &ZoominatorController::countdownSec, nullptr, nullptr, 3, 1, 10},
 	{"follow_edge_zone_pct", nullptr, &ZoominatorController::followEdgeZonePct, nullptr, nullptr, 0, 0,
 	 ZoominatorController::kFollowEdgeZoneMaxPct},
 	{"rec_limit_sec", nullptr, &ZoominatorController::recLimitSec, nullptr, nullptr, 90, 0, 600},
 	{"show_cursor_marker", &ZoominatorController::showCursorMarker, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"show_marker_when_not_zoomed", &ZoominatorController::showMarkerWhenNotZoomed, nullptr, nullptr, nullptr, 0, 0, 1},
+	{"show_marker_when_not_zoomed", &ZoominatorController::showMarkerWhenNotZoomed, nullptr, nullptr, nullptr, 0, 0,
+	 1},
 	{"marker_offset_x", nullptr, &ZoominatorController::markerOffsetX, nullptr, nullptr, 6, -100, 100},
 	{"marker_offset_y", nullptr, &ZoominatorController::markerOffsetY, nullptr, nullptr, 10, -100, 100},
 	{"marker_size", nullptr, &ZoominatorController::markerSize, nullptr, nullptr, 26, kNoMin, kNoMax},
@@ -189,7 +189,8 @@ constexpr ScalarSetting kScalarSettings[] = {
 	{"auto_hold_ms", nullptr, &ZoominatorController::autoHoldMs, nullptr, nullptr, 2500, 300, 60000},
 	{"auto_zoom_out_enabled", &ZoominatorController::autoZoomOutEnabled, nullptr, nullptr, nullptr, 1, 0, 1},
 	{"focus_enabled", &ZoominatorController::focusEnabled, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"show_focus_when_not_zoomed", &ZoominatorController::showFocusWhenNotZoomed, nullptr, nullptr, nullptr, 0, 0, 1},
+	{"show_focus_when_not_zoomed", &ZoominatorController::showFocusWhenNotZoomed, nullptr, nullptr, nullptr, 0, 0,
+	 1},
 	{"focus_dim_pct", nullptr, &ZoominatorController::focusDimPct, nullptr, nullptr, 55, 0, 100},
 	{"focus_blur_px", nullptr, &ZoominatorController::focusBlurPx, nullptr, nullptr, 16, 0, 60},
 	{"center_focus", &ZoominatorController::centerFocus, nullptr, nullptr, nullptr, 0, 0, 1},
@@ -455,7 +456,8 @@ void ZoominatorController::loadSettings()
 		for (int i = 0; i < kSoundSlots; ++i) {
 			soundFile[i] = getStr(fileKeys[i]);
 			soundName[i] = getStr(nameKeys[i]);
-			soundOn[i] = obs_data_has_user_value(data, onKeys[i]) ? obs_data_get_bool(data, onKeys[i]) : true;
+			soundOn[i] = obs_data_has_user_value(data, onKeys[i]) ? obs_data_get_bool(data, onKeys[i])
+									      : true;
 			if (obs_data_has_user_value(data, volKeys[i]))
 				soundVolume[i] = std::clamp((int)obs_data_get_int(data, volKeys[i]), 0, 100);
 		}
@@ -501,7 +503,6 @@ void ZoominatorController::loadSettings()
 	if (obs_data_has_user_value(data, "marker_idle_size"))
 		markerIdleSize = (int)obs_data_get_int(data, "marker_idle_size");
 	markerIdleSize = std::clamp(markerIdleSize, 6, 256);
-
 
 	savedLayouts.clear();
 	if (obs_data_array_t *layArr = obs_data_get_array(data, "unzoomed_layouts")) {
@@ -704,8 +705,8 @@ bool ZoominatorController::renamePreset(const QString &id, const QString &name)
 /* Settings that belong to this computer or this moment rather than to a look. */
 static void erase_machine_specific_keys(obs_data_t *data)
 {
-	static const char *const keys[] = {"screen_key", "source_name", "included_sources", "unzoomed_layouts", "recovery_active",
-					   "recovery_transforms"};
+	static const char *const keys[] = {"screen_key",       "source_name",     "included_sources",
+					   "unzoomed_layouts", "recovery_active", "recovery_transforms"};
 	for (const char *key : keys)
 		obs_data_erase(data, key);
 }
@@ -842,8 +843,8 @@ bool ZoominatorController::importSettings(const QString &path)
 					continue;
 				obs_data_t *pd = obs_data_get_obj(row, "data");
 				upsert(QString::fromUtf8(obs_data_get_string(row, "id")),
-				       QString::fromUtf8(obs_data_get_string(row, "name")), obs_data_get_bool(row, "horizontal"),
-				       pd);
+				       QString::fromUtf8(obs_data_get_string(row, "name")),
+				       obs_data_get_bool(row, "horizontal"), pd);
 				if (pd)
 					obs_data_release(pd);
 				obs_data_release(row);
@@ -1039,4 +1040,3 @@ void ZoominatorController::saveSettings()
 	rebuildTriggersFromSettings();
 	emit settingsChanged();
 }
-

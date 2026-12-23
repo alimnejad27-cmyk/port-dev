@@ -113,7 +113,8 @@ void ZoominatorController::rebuildMarkerImage()
 		stroke.setAlpha(255);
 	stroke.setAlpha(255);
 
-	const qreal thickness = std::clamp<qreal>((qreal)markerThickness * f, 1.0, std::max<qreal>(1.0, size / 2.0 - 2.0));
+	const qreal thickness =
+		std::clamp<qreal>((qreal)markerThickness * f, 1.0, std::max<qreal>(1.0, size / 2.0 - 2.0));
 	const qreal margin = thickness * 0.5 + 1.5;
 	const QRectF ringRect(margin, margin, size - margin * 2.0, size - margin * 2.0);
 
@@ -271,7 +272,8 @@ void ZoominatorController::updateMarkerAppearance()
 {
 	const uint32_t appearanceHash = ((uint32_t)std::clamp(markerSize, 6, 512) * 73856093u) ^
 					((uint32_t)std::clamp(markerThickness, 1, 64) * 19349663u) ^
-					((uint32_t)std::clamp(markerIdleSize, 6, 256) * 83492791u) ^ (markerColor * 2654435761u);
+					((uint32_t)std::clamp(markerIdleSize, 6, 256) * 83492791u) ^
+					(markerColor * 2654435761u);
 
 	if (markerSource && mk.appearanceHash == appearanceHash)
 		return;
@@ -346,9 +348,8 @@ int ZoominatorController::currentMarkerOpacity(qint64 nowMs)
 	}
 
 	if (nowMs < mk.flashStartMs + kMarkerFadeInMs) {
-		const double tIn =
-			clampd((double)(nowMs - mk.flashStartMs) / (double)std::max<qint64>(1, kMarkerFadeInMs),
-			       0.0, 1.0);
+		const double tIn = clampd(
+			(double)(nowMs - mk.flashStartMs) / (double)std::max<qint64>(1, kMarkerFadeInMs), 0.0, 1.0);
 		const double from = (double)mk.fadeInFrom;
 		return (int)std::round(from + (255.0 - from) * smoothstep(tIn));
 	}
@@ -361,8 +362,7 @@ int ZoominatorController::currentMarkerOpacity(qint64 nowMs)
 	return (int)std::round((1.0 - smoothstep(tOut)) * 255.0);
 }
 
-void ZoominatorController::updateMarkerPosition(obs_scene_t *scene, double x, double y, int opacity255,
-						double zoomK)
+void ZoominatorController::updateMarkerPosition(obs_scene_t *scene, double x, double y, int opacity255, double zoomK)
 {
 	if (!showCursorMarker)
 		return;
@@ -399,7 +399,8 @@ void ZoominatorController::updateMarkerPosition(obs_scene_t *scene, double x, do
 			arrowScaleX = (double)isc.x;
 			arrowScaleY = (double)isc.y;
 			for (const auto &state : sceneItems) {
-				if (state.item == targets.front() && state.orig.valid && state.orig.effectiveScale.x > 0.0001f) {
+				if (state.item == targets.front() && state.orig.valid &&
+				    state.orig.effectiveScale.x > 0.0001f) {
 					zNow = std::max(1.0, (double)isc.x / (double)state.orig.effectiveScale.x);
 					break;
 				}

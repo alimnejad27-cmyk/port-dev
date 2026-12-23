@@ -181,8 +181,8 @@ void ZoominatorController::registerCountdownHotkey()
 {
 	if (countdownHotkeyId != OBS_INVALID_HOTKEY_ID)
 		return;
-	countdownHotkeyId = obs_hotkey_register_frontend("zoominator.countdown_record",
-							 obs_module_text("Hotkey.StartCountdown"), countdown_hotkey_cb, this);
+	countdownHotkeyId = obs_hotkey_register_frontend(
+		"zoominator.countdown_record", obs_module_text("Hotkey.StartCountdown"), countdown_hotkey_cb, this);
 	obs_frontend_add_save_callback(countdown_save_cb, this);
 }
 
