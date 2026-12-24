@@ -2201,14 +2201,14 @@ void ZoominatorDialog::loadFromController()
 		btnKeyIgnoreAdd->setEnabled(c.keyDisplayEnabled);
 		keyIgnoreQt = c.keyDisplayIgnoreQt;
 		rebuildKeyIgnoreChips();
-		chkGuide->setChecked(c.guideEnabled);
-		spGuideTop->setValue(c.guideTopPx);
-		spGuideBottom->setValue(c.guideBottomPx);
-		spGuideLeft->setValue(c.guideLeftPx);
-		spGuideRight->setValue(c.guideRightPx);
+		chkGuide->setChecked(c.guide.enabled);
+		spGuideTop->setValue(c.guide.topPx);
+		spGuideBottom->setValue(c.guide.bottomPx);
+		spGuideLeft->setValue(c.guide.leftPx);
+		spGuideRight->setValue(c.guide.rightPx);
 		for (QWidget *w :
 		     {(QWidget *)spGuideTop, (QWidget *)spGuideBottom, (QWidget *)spGuideLeft, (QWidget *)spGuideRight})
-			w->setEnabled(c.guideEnabled);
+			w->setEnabled(c.guide.enabled);
 		chkStatusHud->setChecked(c.showStatusHud);
 		cmbStatusHudCorner->setCurrentIndex(std::clamp(c.statusHudCorner, 0, 3));
 		cmbStatusHudCorner->setEnabled(c.showStatusHud);
@@ -2369,11 +2369,11 @@ void ZoominatorDialog::applyToController()
 	c.keyDisplayYPct = spKeyDisplayY->value();
 	c.keyDisplaySec = spKeyDisplaySec->value();
 	c.keyDisplayIgnoreQt = keyIgnoreQt;
-	c.guideEnabled = chkGuide->isChecked();
-	c.guideTopPx = spGuideTop->value();
-	c.guideBottomPx = spGuideBottom->value();
-	c.guideLeftPx = spGuideLeft->value();
-	c.guideRightPx = spGuideRight->value();
+	c.guide.enabled = chkGuide->isChecked();
+	c.guide.topPx = spGuideTop->value();
+	c.guide.bottomPx = spGuideBottom->value();
+	c.guide.leftPx = spGuideLeft->value();
+	c.guide.rightPx = spGuideRight->value();
 	c.showStatusHud = chkStatusHud->isChecked();
 	c.statusHudCorner = cmbStatusHudCorner->currentData().toInt();
 	c.recLimitSec = spRecLimit->value();

@@ -274,11 +274,14 @@ public:
 	bool portraitCover = true;
 	bool showStatusHud = false; /* status badge on the user's own monitor, hidden from the recording */
 	int statusHudCorner = 1;    /* 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right */
-	bool guideEnabled = false;  /* Reels safe-zone guide in the preview while not recording */
-	int guideTopPx = 270;       /* margins for a 1080 x 1920 video */
-	int guideBottomPx = 670;
-	int guideLeftPx = 65;
-	int guideRightPx = 65;
+	/* Reels safe-zone guide in the preview while not recording. */
+	struct GuideSettings {
+		bool enabled = false;
+		int topPx = 270; /* margins for a 1080 x 1920 video */
+		int bottomPx = 670;
+		int leftPx = 65;
+		int rightPx = 65;
+	} guide;
 	bool cursorRingEnabled = false; /* a ring around the mouse cursor in the video */
 	bool cursorRingIdle = true;     /* also while the view is not zoomed */
 	int cursorRingSize = 90;        /* outer diameter at 1x, canvas pixels */
@@ -697,19 +700,22 @@ private:
 		uint64_t appearanceHash = 0;
 		bool shown = false;
 	} focusRt;
+	/* Runtime state of the Reels guide (not user settings). Main thread only. */
+	struct GuideRuntime {
+		obs_source_t *source = nullptr;
+		bool shown = false;
+	} guideRt;
 	void publishDimSheet(); /* main thread, not zoomed: the screen's resting rectangle for the dim mask */
 	obs_source_t *frameSource = nullptr;
-	obs_source_t *guideSource = nullptr;
 	obs_source_t *cursorFxSource = nullptr;
 	bool cursorFxShown = false;
 	obs_source_t *keysSource = nullptr;
 	bool keysShown = false;
 	/* How many of the overlay items (guide, cursor ring, key display) are in the scene; they share the top of it. */
-	int overlayCount() const { return (guideShown ? 1 : 0) + (cursorFxShown ? 1 : 0) + (keysShown ? 1 : 0); }
+	int overlayCount() const { return (guideRt.shown ? 1 : 0) + (cursorFxShown ? 1 : 0) + (keysShown ? 1 : 0); }
 	class ZoominatorCountdown *countdownWidget = nullptr;
 	QTimer countdownTimer;
 	int countdownLeft = 0;
-	bool guideShown = false;
 	obs_source_t *camFilter = nullptr;
 	obs_source_t *camFilterTarget = nullptr;
 	bool camRingUnavailable = false;
