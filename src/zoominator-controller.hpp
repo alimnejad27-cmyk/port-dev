@@ -194,32 +194,34 @@ public:
 	int frameBgMode = 0; /* 0 solid, 1 linear gradient, 2 radial gradient */
 	int frameBgAngle = 90;
 
-	/* Webcam ring: turns the chosen source (a phone camera, a webcam) into a circle
-	 * with a ring and glow, and scales it with the zoom. */
-	bool camRingEnabled = false;
-	QString camSourceName;
-	uint32_t camRingColor = 0xFF2EA8DC;
-	int camRingPx = 6;
-	int camGlowPx = 28;
-	int camGlowPct = 80;
-	int camCornerPct = 100; /* webcam corner roundness: 100 = circle, 0 = square */
-	bool camShadow = false; /* drop shadow behind the webcam shape */
-	uint32_t camShadowColor = 0xFF000000;
-	int camShadowBlur = 24;
-	int camShadowX = 0;
-	int camShadowY = 12;
-	int camShadowPct = 50;
-	bool camRainbow = false; /* ring and glow cycle round the colour wheel */
-	int camRainbowSec = 10;  /* seconds for one full turn */
-	/* Webcam placed by numbers: centre and outer diameter in canvas pixels, for
-	 * the resting view and for full zoom. */
-	bool camLayoutEnabled = false;
-	int camIdleX = 960;
-	int camIdleY = 540;
-	int camIdleSize = 300;
-	int camZoomX = 960;
-	int camZoomY = 540;
-	int camZoomSize = 375;
+	/* Webcam ring: turns the chosen source (a phone camera, a webcam) into a circle with a ring and glow, and
+	 * scales it with the zoom. */
+	struct CamSettings {
+		bool ringEnabled = false;
+		QString sourceName;
+		uint32_t ringColor = 0xFF2EA8DC;
+		int ringPx = 6;
+		int glowPx = 28;
+		int glowPct = 80;
+		int cornerPct = 100; /* corner roundness: 100 = circle, 0 = square */
+		bool shadow = false; /* drop shadow behind the webcam shape */
+		uint32_t shadowColor = 0xFF000000;
+		int shadowBlur = 24;
+		int shadowX = 0;
+		int shadowY = 12;
+		int shadowPct = 50;
+		bool rainbow = false; /* ring and glow cycle round the colour wheel */
+		int rainbowSec = 10;  /* seconds for one full turn */
+		/* Webcam placed by numbers: centre and outer diameter in canvas pixels, for the resting view and for full
+		 * zoom. */
+		bool layoutEnabled = false;
+		int idleX = 960;
+		int idleY = 540;
+		int idleSize = 300;
+		int zoomX = 960;
+		int zoomY = 540;
+		int zoomSize = 375;
+	} cam;
 	int frameBorderPx = 4;
 	int frameRadiusPx = 24;
 	int frameGlowPx = 80;
@@ -745,6 +747,17 @@ private:
 		qint64 typingLastMs = 0;
 		bool typingLooping = false;
 	} soundRt;
+	/* Runtime state of the webcam ring (not user settings). Main thread only. */
+	struct CamRuntime {
+		obs_source_t *filter = nullptr;
+		obs_source_t *filterTarget = nullptr;
+		bool ringUnavailable = false;
+		/* Webcam layout: zoom progress last applied (0..1) and what was applied last, so the 500 ms refresh only
+		 * re-applies after a real change and never fights a drag in OBS. */
+		double progress = 0.0;
+		obs_sceneitem_t *layoutItem = nullptr;
+		int layoutKey[7] = {};
+	} camRt;
 	void publishDimSheet(); /* main thread, not zoomed: the screen's resting rectangle for the dim mask */
 	obs_source_t *frameSource = nullptr;
 	/* How many of the overlay items (guide, cursor ring, key display) are in the scene; they share the top of it. */
@@ -752,15 +765,6 @@ private:
 	{
 		return (guideRt.shown ? 1 : 0) + (cursorRingRt.shown ? 1 : 0) + (keysRt.shown ? 1 : 0);
 	}
-	obs_source_t *camFilter = nullptr;
-	obs_source_t *camFilterTarget = nullptr;
-	bool camRingUnavailable = false;
-	/* Webcam layout: zoom progress last applied (0..1) and what was applied last,
-	 * so the 500 ms refresh only re-applies after a real change and never fights a
-	 * drag in OBS. */
-	double camProgress = 0.0;
-	obs_sceneitem_t *camLayoutItem = nullptr;
-	int camLayoutKey[7] = {};
 	/* A global key and the modifiers it needs, ready for the hook procs. */
 	struct HotkeyBinding {
 		int vk = 0;

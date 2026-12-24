@@ -13,47 +13,47 @@ void ZoominatorController::refreshCamRing()
 	if (shuttingDown)
 		return;
 
-	const bool wanted = camRingEnabled && !camSourceName.isEmpty();
-	obs_source_t *src = wanted ? obs_get_source_by_name(camSourceName.toUtf8().constData()) : nullptr;
+	const bool wanted = cam.ringEnabled && !cam.sourceName.isEmpty();
+	obs_source_t *src = wanted ? obs_get_source_by_name(cam.sourceName.toUtf8().constData()) : nullptr;
 
-	if (camFilter && (!wanted || src != camFilterTarget)) {
-		zoominator_camring::detach(camFilterTarget, camFilter);
-		camFilter = nullptr;
-		if (camFilterTarget) {
-			obs_source_release(camFilterTarget);
-			camFilterTarget = nullptr;
+	if (camRt.filter && (!wanted || src != camRt.filterTarget)) {
+		zoominator_camring::detach(camRt.filterTarget, camRt.filter);
+		camRt.filter = nullptr;
+		if (camRt.filterTarget) {
+			obs_source_release(camRt.filterTarget);
+			camRt.filterTarget = nullptr;
 		}
 	}
 
-	if (wanted && src && !camFilter && !camRingUnavailable) {
-		camFilter = zoominator_camring::attach(src);
-		if (camFilter)
-			camFilterTarget = obs_source_get_ref(src);
+	if (wanted && src && !camRt.filter && !camRt.ringUnavailable) {
+		camRt.filter = zoominator_camring::attach(src);
+		if (camRt.filter)
+			camRt.filterTarget = obs_source_get_ref(src);
 		else
-			camRingUnavailable = true;
+			camRt.ringUnavailable = true;
 	}
 
-	if (camFilter) {
+	if (camRt.filter) {
 		zoominator_camring::Style st;
-		st.ringColor[0] = (float)((camRingColor >> 16) & 0xFF) / 255.0f;
-		st.ringColor[1] = (float)((camRingColor >> 8) & 0xFF) / 255.0f;
-		st.ringColor[2] = (float)(camRingColor & 0xFF) / 255.0f;
+		st.ringColor[0] = (float)((cam.ringColor >> 16) & 0xFF) / 255.0f;
+		st.ringColor[1] = (float)((cam.ringColor >> 8) & 0xFF) / 255.0f;
+		st.ringColor[2] = (float)(cam.ringColor & 0xFF) / 255.0f;
 		st.ringColor[3] = 1.0f;
-		st.ringPx = (float)std::clamp(camRingPx, 0, 60);
-		st.glowPx = (float)std::clamp(camGlowPx, 0, 150);
-		st.glowStrength = (float)std::clamp(camGlowPct, 0, 100) / 100.0f;
-		st.corner = (float)std::clamp(camCornerPct, 0, 100) / 100.0f;
-		st.shadow = camShadow;
-		st.shadowColor[0] = (float)((camShadowColor >> 16) & 0xFF) / 255.0f;
-		st.shadowColor[1] = (float)((camShadowColor >> 8) & 0xFF) / 255.0f;
-		st.shadowColor[2] = (float)(camShadowColor & 0xFF) / 255.0f;
-		st.shadowBlurPx = (float)std::clamp(camShadowBlur, 0, 80);
-		st.shadowDx = (float)std::clamp(camShadowX, -60, 60);
-		st.shadowDy = (float)std::clamp(camShadowY, -60, 60);
-		st.shadowAlpha = (float)std::clamp(camShadowPct, 0, 100) / 100.0f;
-		st.rainbow = camRainbow;
-		st.rainbowSec = (float)std::clamp(camRainbowSec, 2, 120);
-		zoominator_camring::setStyle(camFilter, st);
+		st.ringPx = (float)std::clamp(cam.ringPx, 0, 60);
+		st.glowPx = (float)std::clamp(cam.glowPx, 0, 150);
+		st.glowStrength = (float)std::clamp(cam.glowPct, 0, 100) / 100.0f;
+		st.corner = (float)std::clamp(cam.cornerPct, 0, 100) / 100.0f;
+		st.shadow = cam.shadow;
+		st.shadowColor[0] = (float)((cam.shadowColor >> 16) & 0xFF) / 255.0f;
+		st.shadowColor[1] = (float)((cam.shadowColor >> 8) & 0xFF) / 255.0f;
+		st.shadowColor[2] = (float)(cam.shadowColor & 0xFF) / 255.0f;
+		st.shadowBlurPx = (float)std::clamp(cam.shadowBlur, 0, 80);
+		st.shadowDx = (float)std::clamp(cam.shadowX, -60, 60);
+		st.shadowDy = (float)std::clamp(cam.shadowY, -60, 60);
+		st.shadowAlpha = (float)std::clamp(cam.shadowPct, 0, 100) / 100.0f;
+		st.rainbow = cam.rainbow;
+		st.rainbowSec = (float)std::clamp(cam.rainbowSec, 2, 120);
+		zoominator_camring::setStyle(camRt.filter, st);
 	}
 
 	if (src)
@@ -61,9 +61,9 @@ void ZoominatorController::refreshCamRing()
 
 	/* Resting place of a webcam placed by numbers. While a zoom runs, the zoom
 	 * tick drives it instead. */
-	if (camLayoutEnabled && !tickingWanted.load(std::memory_order_acquire)) {
+	if (cam.layoutEnabled && !tickingWanted.load(std::memory_order_acquire)) {
 		if (obs_source_t *sceneSource = obs_frontend_get_current_scene()) {
-			applyCamLayout(obs_scene_from_source(sceneSource), camProgress, false);
+			applyCamLayout(obs_scene_from_source(sceneSource), camRt.progress, false);
 			obs_source_release(sceneSource);
 		}
 	}
@@ -76,10 +76,10 @@ void ZoominatorController::refreshCamRing()
  * a webcam dragged in OBS stays where it was dropped until the next change. */
 void ZoominatorController::applyCamLayout(obs_scene_t *scene, double progress, bool force)
 {
-	if (!scene || !camLayoutEnabled || !camRingEnabled || camSourceName.isEmpty())
+	if (!scene || !cam.layoutEnabled || !cam.ringEnabled || cam.sourceName.isEmpty())
 		return;
 
-	obs_source_t *src = obs_get_source_by_name(camSourceName.toUtf8().constData());
+	obs_source_t *src = obs_get_source_by_name(cam.sourceName.toUtf8().constData());
 	if (!src)
 		return;
 	obs_sceneitem_t *item = find_scene_item_for_source(scene, src);
@@ -99,20 +99,21 @@ void ZoominatorController::applyCamLayout(obs_scene_t *scene, double progress, b
 
 	const double p = clampd(progress, 0.0, 1.0);
 	const int key[7] = {
-		camIdleX, camIdleY, camIdleSize, camZoomX, camZoomY, camZoomSize, (int)std::lround(p * 1000.0)};
-	if (!force && item == camLayoutItem && std::equal(std::begin(key), std::end(key), std::begin(camLayoutKey)))
+		cam.idleX, cam.idleY, cam.idleSize, cam.zoomX, cam.zoomY, cam.zoomSize, (int)std::lround(p * 1000.0)};
+	if (!force && item == camRt.layoutItem &&
+	    std::equal(std::begin(key), std::end(key), std::begin(camRt.layoutKey)))
 		return;
-	camLayoutItem = item;
-	std::copy(std::begin(key), std::end(key), std::begin(camLayoutKey));
+	camRt.layoutItem = item;
+	std::copy(std::begin(key), std::end(key), std::begin(camRt.layoutKey));
 
 	obs_sceneitem_crop crop{};
 	obs_sceneitem_get_crop(item, &crop);
 	const float rw = std::max(1.0f, sw - (float)crop.left - (float)crop.right);
 	const float rh = std::max(1.0f, sh - (float)crop.top - (float)crop.bottom);
 
-	const double cx = camIdleX + (double)(camZoomX - camIdleX) * p;
-	const double cy = camIdleY + (double)(camZoomY - camIdleY) * p;
-	const double size = std::max(1.0, camIdleSize + (double)(camZoomSize - camIdleSize) * p);
+	const double cx = cam.idleX + (double)(cam.zoomX - cam.idleX) * p;
+	const double cy = cam.idleY + (double)(cam.zoomY - cam.idleY) * p;
+	const double size = std::max(1.0, cam.idleSize + (double)(cam.zoomSize - cam.idleSize) * p);
 	const float s = (float)(size / (double)std::min(rw, rh));
 
 	vec2 sc{};
@@ -138,14 +139,14 @@ void ZoominatorController::applyCamLayout(obs_scene_t *scene, double progress, b
 
 bool ZoominatorController::readCamLayout(int &x, int &y, int &size)
 {
-	if (camSourceName.isEmpty())
+	if (cam.sourceName.isEmpty())
 		return false;
 	obs_source_t *sceneSource = obs_frontend_get_current_scene();
 	if (!sceneSource)
 		return false;
 	bool ok = false;
 	obs_scene_t *scene = obs_scene_from_source(sceneSource);
-	obs_source_t *src = scene ? obs_get_source_by_name(camSourceName.toUtf8().constData()) : nullptr;
+	obs_source_t *src = scene ? obs_get_source_by_name(cam.sourceName.toUtf8().constData()) : nullptr;
 	if (src) {
 		obs_sceneitem_t *item = find_scene_item_for_source(scene, src);
 		const float sw = (float)obs_source_get_width(src);

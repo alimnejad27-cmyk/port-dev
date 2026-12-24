@@ -414,13 +414,13 @@ void ZoominatorController::shutdown()
 	hideGuideInAllScenes();
 	hideCursorRingInAllScenes();
 	hideKeyDisplayInAllScenes();
-	if (camFilter) {
-		zoominator_camring::detach(camFilterTarget, camFilter);
-		camFilter = nullptr;
+	if (camRt.filter) {
+		zoominator_camring::detach(camRt.filterTarget, camRt.filter);
+		camRt.filter = nullptr;
 	}
-	if (camFilterTarget) {
-		obs_source_release(camFilterTarget);
-		camFilterTarget = nullptr;
+	if (camRt.filterTarget) {
+		obs_source_release(camRt.filterTarget);
+		camRt.filterTarget = nullptr;
 	}
 
 	obs_source_t *staleRef = nullptr;
@@ -449,7 +449,7 @@ void ZoominatorController::showDialog()
 
 void ZoominatorController::rebuildRuntimeHooks()
 {
-	camRingUnavailable = false;
+	camRt.ringUnavailable = false;
 	refreshFrame();
 	refreshCamRing();
 	ensureSoundSources();
@@ -509,7 +509,7 @@ void ZoominatorController::resetState()
 	zoomPressed = false;
 	zoomLatched = false;
 	zoomActive.store(false, std::memory_order_release);
-	camProgress = 0.0;
+	camRt.progress = 0.0;
 	tickingWanted.store(false, std::memory_order_release);
 	pendingFinish.store(false, std::memory_order_release);
 	animT = 0.0;

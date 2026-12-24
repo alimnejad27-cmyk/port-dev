@@ -156,27 +156,27 @@ constexpr ScalarSetting kScalarSettings[] = {
 	{"frame_bg_rainbow", FIELD(frameBgRainbow), nullptr, nullptr, nullptr, 0, 0, 1},
 	{"frame_border_rainbow", FIELD(frameBorderRainbow), nullptr, nullptr, nullptr, 0, 0, 1},
 	{"frame_rainbow_sec", nullptr, FIELD(frameRainbowSec), nullptr, nullptr, 10, 2, 120},
-	{"cam_ring_enabled", FIELD(camRingEnabled), nullptr, nullptr, nullptr, 0, 0, 1},
-	{"cam_ring_color", nullptr, nullptr, FIELD(camRingColor), nullptr, 0xFF2EA8DC, 0, 0},
-	{"cam_ring_px", nullptr, FIELD(camRingPx), nullptr, nullptr, 6, 0, 60},
-	{"cam_glow_px", nullptr, FIELD(camGlowPx), nullptr, nullptr, 28, 0, 150},
-	{"cam_glow_pct", nullptr, FIELD(camGlowPct), nullptr, nullptr, 80, 0, 100},
-	{"cam_corner_pct", nullptr, FIELD(camCornerPct), nullptr, nullptr, 100, 0, 100},
-	{"cam_shadow", FIELD(camShadow), nullptr, nullptr, nullptr, 0, 0, 1},
-	{"cam_shadow_color", nullptr, nullptr, FIELD(camShadowColor), nullptr, 0xFF000000, 0, 0},
-	{"cam_shadow_blur", nullptr, FIELD(camShadowBlur), nullptr, nullptr, 24, 0, 80},
-	{"cam_shadow_x", nullptr, FIELD(camShadowX), nullptr, nullptr, 0, -60, 60},
-	{"cam_shadow_y", nullptr, FIELD(camShadowY), nullptr, nullptr, 12, -60, 60},
-	{"cam_shadow_pct", nullptr, FIELD(camShadowPct), nullptr, nullptr, 50, 0, 100},
-	{"cam_rainbow", FIELD(camRainbow), nullptr, nullptr, nullptr, 0, 0, 1},
-	{"cam_rainbow_sec", nullptr, FIELD(camRainbowSec), nullptr, nullptr, 10, 2, 120},
-	{"cam_layout_enabled", FIELD(camLayoutEnabled), nullptr, nullptr, nullptr, 0, 0, 1},
-	{"cam_idle_x", nullptr, FIELD(camIdleX), nullptr, nullptr, 960, -20000, 20000},
-	{"cam_idle_y", nullptr, FIELD(camIdleY), nullptr, nullptr, 540, -20000, 20000},
-	{"cam_idle_size", nullptr, FIELD(camIdleSize), nullptr, nullptr, 300, 20, 8000},
-	{"cam_zoom_x", nullptr, FIELD(camZoomX), nullptr, nullptr, 960, -20000, 20000},
-	{"cam_zoom_y", nullptr, FIELD(camZoomY), nullptr, nullptr, 540, -20000, 20000},
-	{"cam_zoom_size", nullptr, FIELD(camZoomSize), nullptr, nullptr, 375, 20, 8000},
+	{"cam_ring_enabled", FIELD(cam.ringEnabled), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"cam_ring_color", nullptr, nullptr, FIELD(cam.ringColor), nullptr, 0xFF2EA8DC, 0, 0},
+	{"cam_ring_px", nullptr, FIELD(cam.ringPx), nullptr, nullptr, 6, 0, 60},
+	{"cam_glow_px", nullptr, FIELD(cam.glowPx), nullptr, nullptr, 28, 0, 150},
+	{"cam_glow_pct", nullptr, FIELD(cam.glowPct), nullptr, nullptr, 80, 0, 100},
+	{"cam_corner_pct", nullptr, FIELD(cam.cornerPct), nullptr, nullptr, 100, 0, 100},
+	{"cam_shadow", FIELD(cam.shadow), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"cam_shadow_color", nullptr, nullptr, FIELD(cam.shadowColor), nullptr, 0xFF000000, 0, 0},
+	{"cam_shadow_blur", nullptr, FIELD(cam.shadowBlur), nullptr, nullptr, 24, 0, 80},
+	{"cam_shadow_x", nullptr, FIELD(cam.shadowX), nullptr, nullptr, 0, -60, 60},
+	{"cam_shadow_y", nullptr, FIELD(cam.shadowY), nullptr, nullptr, 12, -60, 60},
+	{"cam_shadow_pct", nullptr, FIELD(cam.shadowPct), nullptr, nullptr, 50, 0, 100},
+	{"cam_rainbow", FIELD(cam.rainbow), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"cam_rainbow_sec", nullptr, FIELD(cam.rainbowSec), nullptr, nullptr, 10, 2, 120},
+	{"cam_layout_enabled", FIELD(cam.layoutEnabled), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"cam_idle_x", nullptr, FIELD(cam.idleX), nullptr, nullptr, 960, -20000, 20000},
+	{"cam_idle_y", nullptr, FIELD(cam.idleY), nullptr, nullptr, 540, -20000, 20000},
+	{"cam_idle_size", nullptr, FIELD(cam.idleSize), nullptr, nullptr, 300, 20, 8000},
+	{"cam_zoom_x", nullptr, FIELD(cam.zoomX), nullptr, nullptr, 960, -20000, 20000},
+	{"cam_zoom_y", nullptr, FIELD(cam.zoomY), nullptr, nullptr, 540, -20000, 20000},
+	{"cam_zoom_size", nullptr, FIELD(cam.zoomSize), nullptr, nullptr, 375, 20, 8000},
 	{"idle_follow_x", FIELD(idleFollowX), nullptr, nullptr, nullptr, 0, 0, 1},
 	{"tilt3d_enabled", FIELD(tilt3dEnabled), nullptr, nullptr, nullptr, 0, 0, 1},
 	{"tilt3d_max_x", nullptr, nullptr, nullptr, FIELD(tilt3dMaxX), 12.0, 0.0, 45.0},
@@ -283,7 +283,7 @@ void ZoominatorController::loadSettings()
 	focus.softness = 80;
 	focus.cone = 50;
 	focus.style = FocusStyle::Dim;
-	camSourceName.clear();
+	cam.sourceName.clear();
 	manualZoomInSequence.clear();
 	manualZoomOutSequence.clear();
 	focusToggleSequence.clear();
@@ -431,7 +431,7 @@ void ZoominatorController::loadSettings()
 	focus.idleRadius = std::clamp(focus.idleRadius, 40, 2000);
 	focus.cone = std::clamp(focus.cone, 0, 100);
 	focus.softness = beamSoftnessForCone(focus.cone, focus.radius);
-	camSourceName = getStr("cam_source");
+	cam.sourceName = getStr("cam_source");
 	manualZoomInSequence = getStr("manual_zoom_in_hotkey");
 	keys.ignoreQt.clear();
 	for (const QString &part : getStr("key_display_ignore").split(' ', Qt::SkipEmptyParts)) {
@@ -953,7 +953,7 @@ void ZoominatorController::saveSettings()
 	obs_data_set_int(data, "focus_idle_radius", focus.idleRadius);
 	obs_data_set_int(data, "focus_beam", focus.cone);
 	obs_data_set_string(data, "focus_style", focusStyleToString(focus.style).toUtf8().constData());
-	obs_data_set_string(data, "cam_source", camSourceName.toUtf8().constData());
+	obs_data_set_string(data, "cam_source", cam.sourceName.toUtf8().constData());
 	obs_data_set_string(data, "manual_zoom_in_hotkey", manualZoomInSequence.toUtf8().constData());
 	{
 		QStringList ign;

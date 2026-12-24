@@ -502,7 +502,7 @@ void ZoominatorController::applyZoomToScene(double t)
 	/* Only while the zoom is moving is the webcam forced every frame. At rest, or
 	 * held at full zoom, it is placed once per change, so it can still be dragged
 	 * in OBS (idle follow keeps this function running at rest). */
-	camProgress = ttA;
+	camRt.progress = ttA;
 	applyCamLayout(scene, ttA, animDir.load(std::memory_order_relaxed) != 0);
 
 	publishScreenRect(liveItems);
