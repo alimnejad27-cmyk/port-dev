@@ -39,6 +39,11 @@ if(ENABLE_QT)
   )
 endif()
 
+if(WIN32)
+  # Keep <Windows.h> from defining min/max macros, which break std::min and std::max.
+  target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE NOMINMAX)
+endif()
+
 if(APPLE)
   target_link_libraries(
     ${CMAKE_PROJECT_NAME}
