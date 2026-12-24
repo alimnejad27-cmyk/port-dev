@@ -5,6 +5,7 @@
 #include <QColor>
 #include <QFont>
 #include <QFontDatabase>
+#include <QHash>
 #include <QImage>
 #include <QPainter>
 #include <QPainterPath>
@@ -73,6 +74,13 @@ struct Style {
 	QColor leftInk;
 	QString fontFile;
 	double textScale = 1.0;
+
+	bool operator==(const Style &o) const
+	{
+		return rightText == o.rightText && leftText == o.leftText && rightBox == o.rightBox &&
+		       rightInk == o.rightInk && leftBox == o.leftBox && leftInk == o.leftInk &&
+		       fontFile == o.fontFile && textScale == o.textScale;
+	}
 };
 
 struct Data {
@@ -90,6 +98,7 @@ struct Data {
 
 	obs_source_t *sound[kSounds] = {}; /* private media sources, null when silent */
 	std::atomic<int> stage{0};         /* 1: hit still to play, 2: opening sound still to play */
+	QString soundKey;                  /* which files the sources hold (only touched by update) */
 };
 
 QColor fromObs(long long abgr)
@@ -100,7 +109,16 @@ QColor fromObs(long long abgr)
 
 QString familyOf(const QString &file)
 {
-	const int id = QFontDatabase::addApplicationFont(file);
+	/* Each font file is registered once; adding it again would pile up copies. */
+	static std::mutex fontMutex;
+	static QHash<QString, int> loaded;
+	std::lock_guard<std::mutex> lock(fontMutex);
+	int id = loaded.value(file, -1);
+	if (id < 0) {
+		id = QFontDatabase::addApplicationFont(file);
+		if (id >= 0)
+			loaded.insert(file, id);
+	}
 	const QStringList families = id < 0 ? QStringList() : QFontDatabase::applicationFontFamilies(id);
 	if (families.isEmpty()) {
 		obs_log(LOG_WARNING, "[Zoominator] split transition: could not load font %s",
@@ -238,13 +256,25 @@ obs_source_t *makeSound(const char *file, float volume)
 /* A file the user picked replaces all three sounds and plays once, from the start. */
 void loadSounds(Data *d, obs_data_t *settings)
 {
-	releaseSounds(d);
-	if (!obs_data_get_bool(settings, "sound_on"))
-		return;
+	const bool on = obs_data_get_bool(settings, "sound_on");
 	const float volume = (float)obs_data_get_int(settings, "sound_volume") / 100.0f;
 	const char *own = obs_data_get_string(settings, "sound_file");
+	const QString key = on ? QStringLiteral("on:") + QString::fromUtf8(own) : QStringLiteral("off");
+	if (key == d->soundKey) {
+		/* Same files: only the volume can have changed. */
+		std::lock_guard<std::mutex> lock(d->mutex);
+		for (obs_source_t *source : d->sound) {
+			if (source)
+				obs_source_set_volume(source, volume);
+		}
+		return;
+	}
+	d->soundKey = key;
+	releaseSounds(d);
+	if (!on)
+		return;
 	obs_source_t *made[kSounds] = {};
-	if (own && *own) {
+	if (*own) {
 		made[0] = makeSound(own, volume);
 	} else {
 		for (int i = 0; i < kSounds; ++i) {
@@ -329,6 +359,10 @@ void update(void *data, obs_data_t *settings)
 	const bool haveVideo = obs_get_video_info(&ovi);
 
 	std::lock_guard<std::mutex> lock(d->mutex);
+	const bool sameCanvas = haveVideo && d->left.width() == (int)ovi.base_width &&
+				d->left.height() == (int)ovi.base_height;
+	if (s == d->style && sameCanvas)
+		return;
 	d->style = s;
 	d->left = QImage();
 	d->right = QImage();
@@ -434,7 +468,7 @@ void draw(void *data, gs_texture_t *a, gs_texture_t *b, float t, uint32_t cx, ui
 	gs_effect_set_float(d->pShowB, t >= 0.5f ? 1.0f : 0.0f);
 	gs_effect_set_float(d->pShift, off * travel);
 	gs_effect_set_float(d->pBlur, blur);
-	while (gs_effect_loop(d->effect, "Draw"))
+	while (gs_effect_loop(d->effect, blur > 0.0f ? "Draw" : "DrawStill"))
 		gs_draw_sprite(nullptr, 0, cx, cy);
 	gs_enable_framebuffer_srgb(previous);
 }
