@@ -73,7 +73,8 @@ struct Data {
 	std::mutex mutex; /* guards everything below */
 	Style style;
 	QImage left, right;
-	bool dirty = true; /* the pictures changed and the textures must be uploaded again */
+	double lineShift = 0.0; /* how far the dividing line sits from the middle of the canvas, in pixels */
+	bool dirty = true;      /* the pictures changed and the textures must be uploaded again */
 	gs_texture_t *texLeft = nullptr, *texRight = nullptr;
 };
 
@@ -120,9 +121,8 @@ double slantedEdge(const QPainterPath &path, double midY, int side)
 }
 
 /* One half as a canvas-sized picture: its coloured box with its word, the rest transparent. */
-QImage halfImage(int w, int h, bool right, const QColor &box, const QColor &ink, const QPainterPath &word)
+QImage halfImage(int w, int h, double cx, bool right, const QColor &box, const QColor &ink, const QPainterPath &word)
 {
-	const double cx = w / 2.0;
 	const double lean = kSlant * h / 2.0;
 	QPolygonF shape;
 	if (right)
@@ -174,8 +174,15 @@ void buildImages(Data *d, int w, int h)
 	right.translate(w / 2.0 + gap - slantedEdge(right, h / 2.0, -1), 0);
 	left.translate(w / 2.0 - gap - slantedEdge(left, h / 2.0, 1), 0);
 
-	d->right = halfImage(w, h, true, s.rightBox, s.rightInk, right);
-	d->left = halfImage(w, h, false, s.leftBox, s.leftInk, left);
+	/* The words differ in width, so centre the whole phrase and let the dividing line move with it. */
+	const QRectF placed = right.boundingRect().united(left.boundingRect());
+	d->lineShift = w / 2.0 - placed.center().x();
+	right.translate(d->lineShift, 0);
+	left.translate(d->lineShift, 0);
+
+	const double line = w / 2.0 + d->lineShift;
+	d->right = halfImage(w, h, line, true, s.rightBox, s.rightInk, right);
+	d->left = halfImage(w, h, line, false, s.leftBox, s.leftInk, left);
 	d->dirty = true;
 }
 
@@ -272,6 +279,7 @@ void draw(void *data, gs_texture_t *a, gs_texture_t *b, float t, uint32_t cx, ui
 {
 	auto *d = static_cast<Data *>(data);
 
+	double lineShift = 0.0;
 	{
 		std::lock_guard<std::mutex> lock(d->mutex);
 		/* The canvas size may have changed since the pictures were drawn. */
@@ -284,6 +292,7 @@ void draw(void *data, gs_texture_t *a, gs_texture_t *b, float t, uint32_t cx, ui
 			d->texRight = upload(d->right);
 			d->dirty = false;
 		}
+		lineShift = d->lineShift;
 	}
 	if (!d->texLeft || !d->texRight)
 		return;
@@ -291,7 +300,7 @@ void draw(void *data, gs_texture_t *a, gs_texture_t *b, float t, uint32_t cx, ui
 	const float seconds = t * kLength;
 	const float off = offsetAt(seconds);
 	/* A half that is fully open has moved this share of the canvas width. */
-	const float travel = 0.5f + (float)(kSlant * cy / 2.0 / cx);
+	const float travel = 0.5f + (float)((kSlant * cy / 2.0 + std::fabs(lineShift)) / cx);
 	/* Motion blur as long as the distance covered in half a frame at 30 fps. */
 	const float blur = std::fabs(off - offsetAt(seconds - 1.0f / 60.0f)) * travel;
 
