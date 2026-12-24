@@ -789,7 +789,7 @@ void ZoominatorController::onTick()
 		{
 			/* At 1x (sideways follow) the ring obeys "also when not zoomed". */
 			const bool ringZoomed = zoomedView() || animT > 0.001;
-			zoominator_cursorfx::setCursor(cursorVisible && (cursorRingIdle || ringZoomed), cursorX,
+			zoominator_cursorfx::setCursor(cursorVisible && (cursorRing.idle || ringZoomed), cursorX,
 						       cursorY, std::max(1.0, cursorZ));
 		}
 		const bool keepIdle = showFocusWhenNotZoomed && wantsDim();

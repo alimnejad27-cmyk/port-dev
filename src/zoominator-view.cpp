@@ -391,7 +391,7 @@ void ZoominatorController::publishOverlayPlacement(const ViewTransform &tf, cons
 	pendingFocusY = canvasY(cursor.y);
 	pendingFocusOpacity = (int)std::lround(ttA * 255.0);
 	pendingFocusFresh = true;
-	pendingCursorVisible = cursorRingEnabled && cursor.mapped && cursor.inside;
+	pendingCursorVisible = cursorRing.enabled && cursor.mapped && cursor.inside;
 	pendingCursorZ = tf.z;
 	pendingCursorX = canvasX(cursor.x);
 	pendingCursorY = canvasY(cursor.y);

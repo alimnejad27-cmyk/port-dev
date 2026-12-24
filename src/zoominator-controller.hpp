@@ -282,13 +282,16 @@ public:
 		int leftPx = 65;
 		int rightPx = 65;
 	} guide;
-	bool cursorRingEnabled = false; /* a ring around the mouse cursor in the video */
-	bool cursorRingIdle = true;     /* also while the view is not zoomed */
-	int cursorRingSize = 90;        /* outer diameter at 1x, canvas pixels */
-	int cursorRingPx = 6;           /* stroke thickness at 1x */
-	uint32_t cursorRingColor = 0xFFFFFFFF;
-	bool cursorRingRainbow = false;
-	int cursorRingSec = 10;
+	/* A ring around the mouse cursor in the video. */
+	struct CursorRingSettings {
+		bool enabled = false;
+		bool idle = true; /* also while the view is not zoomed */
+		int size = 90;    /* outer diameter at 1x, canvas pixels */
+		int px = 6;       /* stroke thickness at 1x */
+		uint32_t color = 0xFFFFFFFF;
+		bool rainbow = false;
+		int sec = 10;
+	} cursorRing;
 	bool keyDisplayEnabled = false; /* pressed shortcuts shown as key caps in the video */
 	bool keyDisplayAll = false;     /* also plain keys, not only shortcuts */
 	int keyDisplaySize = 64;        /* key cap text height for a 1080-wide canvas */
@@ -465,7 +468,7 @@ private:
 	void updateIdleFocus(bool on);
 	bool wantsIdleFocus() const { return focusEnabled && showFocusWhenNotZoomed && (wantsDim() || wantsBlur()); }
 	void refreshIdleFocusTicking();
-	bool wantsCursorRingIdle() const { return cursorRingEnabled && cursorRingIdle && !shuttingDown; }
+	bool wantsCursorRingIdle() const { return cursorRing.enabled && cursorRing.idle && !shuttingDown; }
 	void refreshCursorRing();
 	void refreshKeyDisplay();
 	void hideKeyDisplayInAllScenes();
@@ -705,14 +708,20 @@ private:
 		obs_source_t *source = nullptr;
 		bool shown = false;
 	} guideRt;
+	/* Runtime state of the cursor ring (not user settings). Main thread only. */
+	struct CursorRingRuntime {
+		obs_source_t *source = nullptr;
+		bool shown = false;
+	} cursorRingRt;
 	void publishDimSheet(); /* main thread, not zoomed: the screen's resting rectangle for the dim mask */
 	obs_source_t *frameSource = nullptr;
-	obs_source_t *cursorFxSource = nullptr;
-	bool cursorFxShown = false;
 	obs_source_t *keysSource = nullptr;
 	bool keysShown = false;
 	/* How many of the overlay items (guide, cursor ring, key display) are in the scene; they share the top of it. */
-	int overlayCount() const { return (guideRt.shown ? 1 : 0) + (cursorFxShown ? 1 : 0) + (keysShown ? 1 : 0); }
+	int overlayCount() const
+	{
+		return (guideRt.shown ? 1 : 0) + (cursorRingRt.shown ? 1 : 0) + (keysShown ? 1 : 0);
+	}
 	class ZoominatorCountdown *countdownWidget = nullptr;
 	QTimer countdownTimer;
 	int countdownLeft = 0;
