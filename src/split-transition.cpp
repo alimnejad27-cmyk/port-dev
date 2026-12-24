@@ -23,6 +23,7 @@ namespace zoominator_split {
 namespace {
 
 constexpr const char *kId = "zoominator_split_transition";
+constexpr const char *kOverlayId = "zoominator_split_overlay";
 
 /* The dividing line leans like "/": this many pixels sideways per pixel of height. */
 constexpr double kSlant = 0.232;
@@ -99,6 +100,13 @@ struct Data {
 	obs_source_t *sound[kSounds] = {}; /* private media sources, null when silent */
 	std::atomic<int> stage{0};         /* 1: hit still to play, 2: opening sound still to play */
 	QString soundKey;                  /* which files the sources hold (only touched by update) */
+
+	/* Overlay only: a play request from the hotkey or the button, and the playback position. */
+	std::atomic<bool> playRequested{false};
+	std::atomic<float> progress{-1.0f}; /* 0..1 while playing, -1 when idle; written by videoTick */
+	std::atomic<int> durationMs{2730};
+	double elapsed = 0.0; /* seconds, graphics thread only */
+	obs_hotkey_id hotkey = OBS_INVALID_HOTKEY_ID;
 };
 
 QColor fromObs(long long abgr)
@@ -313,9 +321,9 @@ void startSounds(void *param)
 	delete task;
 }
 
-void transitionStart(void *data)
+/* Queues this effect's sounds and plays the first; the other two follow from renderHalves. */
+void queueSounds(Data *d)
 {
-	auto *d = static_cast<Data *>(data);
 	auto *task = new StartTask();
 	{
 		std::lock_guard<std::mutex> lock(d->mutex);
@@ -351,7 +359,9 @@ void update(void *data, obs_data_t *settings)
 		bfree(path);
 	}
 
-	obs_transition_enable_fixed(d->context, true, (uint32_t)obs_data_get_int(settings, "duration_ms"));
+	d->durationMs = (int)obs_data_get_int(settings, "duration_ms");
+	if (obs_source_get_type(d->context) == OBS_SOURCE_TYPE_TRANSITION)
+		obs_transition_enable_fixed(d->context, true, (uint32_t)d->durationMs.load());
 
 	loadSounds(d, settings);
 
@@ -422,9 +432,10 @@ gs_texture_t *upload(const QImage &image)
 	return gs_texture_create((uint32_t)image.width(), (uint32_t)image.height(), GS_BGRA, 1, &bits, 0);
 }
 
-void draw(void *data, gs_texture_t *a, gs_texture_t *b, float t, uint32_t cx, uint32_t cy)
+/* Draws the halves at position t (0..1). A transition passes the two scenes; the overlay passes none and the
+ * halves are blended over whatever is below it. */
+void renderHalves(Data *d, gs_texture_t *a, gs_texture_t *b, float t, uint32_t cx, uint32_t cy)
 {
-	auto *d = static_cast<Data *>(data);
 
 	double lineShift = 0.0;
 	{
@@ -460,17 +471,39 @@ void draw(void *data, gs_texture_t *a, gs_texture_t *b, float t, uint32_t cx, ui
 
 	const bool previous = gs_framebuffer_srgb_enabled();
 	gs_enable_framebuffer_srgb(true);
-	gs_effect_set_texture_srgb(d->pA, a);
-	gs_effect_set_texture_srgb(d->pB, b);
+	const bool overlay = !a;
+	if (!overlay) {
+		gs_effect_set_texture_srgb(d->pA, a);
+		gs_effect_set_texture_srgb(d->pB, b);
+	}
 	gs_effect_set_texture_srgb(d->pLeft, d->texLeft);
 	gs_effect_set_texture_srgb(d->pRight, d->texRight);
 	/* The scene changes while the screen is completely covered. */
 	gs_effect_set_float(d->pShowB, t >= 0.5f ? 1.0f : 0.0f);
 	gs_effect_set_float(d->pShift, off * travel);
 	gs_effect_set_float(d->pBlur, blur);
-	while (gs_effect_loop(d->effect, blur > 0.0f ? "Draw" : "DrawStill"))
+	const char *technique = blur > 0.0f ? "Draw" : "DrawStill";
+	if (overlay) {
+		technique = blur > 0.0f ? "Overlay" : "OverlayStill";
+		/* The shader returns premultiplied colour. */
+		gs_blend_state_push();
+		gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
+	}
+	while (gs_effect_loop(d->effect, technique))
 		gs_draw_sprite(nullptr, 0, cx, cy);
+	if (overlay)
+		gs_blend_state_pop();
 	gs_enable_framebuffer_srgb(previous);
+}
+
+void draw(void *data, gs_texture_t *a, gs_texture_t *b, float t, uint32_t cx, uint32_t cy)
+{
+	renderHalves(static_cast<Data *>(data), a, b, t, cx, cy);
+}
+
+void transitionStart(void *data)
+{
+	queueSounds(static_cast<Data *>(data));
 }
 
 void videoRender(void *data, gs_effect_t *)
@@ -544,6 +577,112 @@ obs_properties_t *properties(void *)
 	return props;
 }
 
+/* ---- The overlay: the same animation as a source, started by a hotkey or a button ---- */
+
+const char *overlayName(void *)
+{
+	return obs_module_text("Split.OverlayName");
+}
+
+void overlayHotkey(void *data, obs_hotkey_id, obs_hotkey_t *, bool pressed)
+{
+	auto *d = static_cast<Data *>(data);
+	/* A copy in a scene that is not on air stays quiet. */
+	if (pressed && obs_source_active(d->context))
+		d->playRequested = true;
+}
+
+bool overlayPlayClicked(obs_properties_t *, obs_property_t *, void *data)
+{
+	if (data)
+		static_cast<Data *>(data)->playRequested = true;
+	return false;
+}
+
+void *overlayCreate(obs_data_t *settings, obs_source_t *source)
+{
+	auto *d = static_cast<Data *>(create(settings, source));
+	if (d)
+		d->hotkey = obs_hotkey_register_source(source, "zoominator_split_overlay.play",
+						       obs_module_text("Split.Play"), overlayHotkey, d);
+	return d;
+}
+
+void overlayDestroy(void *data)
+{
+	auto *d = static_cast<Data *>(data);
+	if (d->hotkey != OBS_INVALID_HOTKEY_ID)
+		obs_hotkey_unregister(d->hotkey);
+	destroy(d);
+}
+
+void overlayTick(void *data, float seconds)
+{
+	auto *d = static_cast<Data *>(data);
+	const bool idle = d->progress.load() < 0.0f;
+	/* A press while it is already playing is ignored. */
+	if (d->playRequested.exchange(false) && idle) {
+		d->elapsed = 0.0;
+		d->progress = 0.0f;
+		queueSounds(d);
+		return;
+	}
+	if (idle)
+		return;
+	d->elapsed += seconds;
+	const double t = d->elapsed * 1000.0 / std::max(1, d->durationMs.load());
+	d->progress = t >= 1.0 ? -1.0f : (float)t;
+}
+
+void overlayRender(void *data, gs_effect_t *)
+{
+	auto *d = static_cast<Data *>(data);
+	const float t = d->progress.load();
+	obs_video_info ovi = {};
+	if (t < 0.0f || !obs_get_video_info(&ovi))
+		return;
+	renderHalves(d, nullptr, nullptr, t, ovi.base_width, ovi.base_height);
+}
+
+uint32_t overlayWidth(void *)
+{
+	obs_video_info ovi = {};
+	return obs_get_video_info(&ovi) ? ovi.base_width : 0;
+}
+
+uint32_t overlayHeight(void *)
+{
+	obs_video_info ovi = {};
+	return obs_get_video_info(&ovi) ? ovi.base_height : 0;
+}
+
+obs_properties_t *overlayProperties(void *data)
+{
+	obs_properties_t *props = properties(data);
+	obs_properties_add_button2(props, "play", obs_module_text("Split.Play"), overlayPlayClicked, data);
+	obs_properties_add_text(props, "hotkey_hint", obs_module_text("Split.HotkeyHint"), OBS_TEXT_INFO);
+	return props;
+}
+
+void registerOverlay()
+{
+	obs_source_info info = {};
+	info.id = kOverlayId;
+	info.type = OBS_SOURCE_TYPE_INPUT;
+	info.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_CUSTOM_DRAW | OBS_SOURCE_SRGB;
+	info.get_name = overlayName;
+	info.create = overlayCreate;
+	info.destroy = overlayDestroy;
+	info.update = update;
+	info.get_defaults = defaults;
+	info.get_properties = overlayProperties;
+	info.video_tick = overlayTick;
+	info.video_render = overlayRender;
+	info.get_width = overlayWidth;
+	info.get_height = overlayHeight;
+	obs_register_source(&info);
+}
+
 } // namespace
 
 void registerTransition()
@@ -562,6 +701,8 @@ void registerTransition()
 	info.video_get_color_space = colorSpace;
 	info.transition_start = transitionStart;
 	obs_register_source(&info);
+
+	registerOverlay();
 }
 
 } // namespace zoominator_split
