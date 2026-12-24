@@ -30,20 +30,19 @@ VertData VSDefault(VertData vert_in)
 	return vert_out;
 }
 
-float4 PSSplit(VertData vert_in) : TARGET
+// The moving halves over "scene" (premultiplied).
+float4 Moving(float2 uv, float4 scene)
 {
-	float4 scene = show_b > 0.5 ? tex_b.Sample(tex_sampler, vert_in.uv) : tex_a.Sample(tex_sampler, vert_in.uv);
-
 	// Average 16 positions along the movement, with colour weighted by coverage.
 	float4 left = float4(0.0, 0.0, 0.0, 0.0);
 	float4 right = float4(0.0, 0.0, 0.0, 0.0);
 	for (int i = 0; i < 16; i++) {
 		float d = shift + blur * ((float(i) + 0.5) / 16.0 - 0.5);
-		float lx = vert_in.uv.x + d;
-		float rx = vert_in.uv.x - d;
+		float lx = uv.x + d;
+		float rx = uv.x - d;
 		// No branches: a position outside the picture simply counts as empty.
-		float4 l = tex_left.Sample(tex_sampler, float2(lx, vert_in.uv.y));
-		float4 r = tex_right.Sample(tex_sampler, float2(rx, vert_in.uv.y));
+		float4 l = tex_left.Sample(tex_sampler, float2(lx, uv.y));
+		float4 r = tex_right.Sample(tex_sampler, float2(rx, uv.y));
 		float la = l.a * step(0.0, lx) * step(lx, 1.0);
 		float ra = r.a * step(0.0, rx) * step(rx, 1.0);
 		left += float4(l.rgb * la, la);
@@ -60,13 +59,12 @@ float4 PSSplit(VertData vert_in) : TARGET
 }
 
 // While the halves stand still there is nothing to blur: one sample of each is enough.
-float4 PSStill(VertData vert_in) : TARGET
+float4 Still(float2 uv, float4 scene)
 {
-	float4 scene = show_b > 0.5 ? tex_b.Sample(tex_sampler, vert_in.uv) : tex_a.Sample(tex_sampler, vert_in.uv);
-	float lx = vert_in.uv.x + shift;
-	float rx = vert_in.uv.x - shift;
-	float4 l = tex_left.Sample(tex_sampler, float2(lx, vert_in.uv.y));
-	float4 r = tex_right.Sample(tex_sampler, float2(rx, vert_in.uv.y));
+	float lx = uv.x + shift;
+	float rx = uv.x - shift;
+	float4 l = tex_left.Sample(tex_sampler, float2(lx, uv.y));
+	float4 r = tex_right.Sample(tex_sampler, float2(rx, uv.y));
 	float la = l.a * step(0.0, lx) * step(lx, 1.0);
 	float ra = r.a * step(0.0, rx) * step(rx, 1.0);
 
@@ -75,6 +73,33 @@ float4 PSStill(VertData vert_in) : TARGET
 	float alpha = scene.a * (1.0 - la) + la;
 	alpha = alpha * (1.0 - ra) + ra;
 	return float4(col, alpha);
+}
+
+// The transition: the old scene behind the halves, then the new one.
+float4 Scene(float2 uv)
+{
+	return show_b > 0.5 ? tex_b.Sample(tex_sampler, uv) : tex_a.Sample(tex_sampler, uv);
+}
+
+float4 PSSplit(VertData vert_in) : TARGET
+{
+	return Moving(vert_in.uv, Scene(vert_in.uv));
+}
+
+float4 PSStill(VertData vert_in) : TARGET
+{
+	return Still(vert_in.uv, Scene(vert_in.uv));
+}
+
+// The overlay: nothing behind the halves, so only they are written.
+float4 PSOverlay(VertData vert_in) : TARGET
+{
+	return Moving(vert_in.uv, float4(0.0, 0.0, 0.0, 0.0));
+}
+
+float4 PSOverlayStill(VertData vert_in) : TARGET
+{
+	return Still(vert_in.uv, float4(0.0, 0.0, 0.0, 0.0));
 }
 
 technique DrawStill
@@ -92,5 +117,23 @@ technique Draw
 	{
 		vertex_shader = VSDefault(vert_in);
 		pixel_shader  = PSSplit(vert_in);
+	}
+}
+
+technique OverlayStill
+{
+	pass
+	{
+		vertex_shader = VSDefault(vert_in);
+		pixel_shader  = PSOverlayStill(vert_in);
+	}
+}
+
+technique Overlay
+{
+	pass
+	{
+		vertex_shader = VSDefault(vert_in);
+		pixel_shader  = PSOverlay(vert_in);
 	}
 }
