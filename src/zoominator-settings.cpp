@@ -97,118 +97,118 @@ QString ZoominatorController::markerImagePath() const
 namespace {
 struct ScalarSetting {
 	const char *key;
-	bool ZoominatorController::*boolMember;
-	int ZoominatorController::*intMember;
-	uint32_t ZoominatorController::*uintMember;
-	double ZoominatorController::*dblMember;
+	bool *(*boolMember)(ZoominatorController &);
+	int *(*intMember)(ZoominatorController &);
+	uint32_t *(*uintMember)(ZoominatorController &);
+	double *(*dblMember)(ZoominatorController &);
 	double def;
 	double lo;
 	double hi;
 };
 
+/* A field of the controller, also one inside a feature struct. */
+#define FIELD(member) [](ZoominatorController &c) { return &c.member; }
+
 constexpr double kNoMin = (double)std::numeric_limits<int>::min();
 constexpr double kNoMax = (double)std::numeric_limits<int>::max();
 
 constexpr ScalarSetting kScalarSettings[] = {
-	{"show_status_hud", &ZoominatorController::showStatusHud, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"status_hud_corner", nullptr, &ZoominatorController::statusHudCorner, nullptr, nullptr, 1, 0, 3},
-	{"guide_enabled", &ZoominatorController::guideEnabled, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"guide_top_px", nullptr, &ZoominatorController::guideTopPx, nullptr, nullptr, 270, 0, 1500},
-	{"guide_bottom_px", nullptr, &ZoominatorController::guideBottomPx, nullptr, nullptr, 670, 0, 1500},
-	{"guide_left_px", nullptr, &ZoominatorController::guideLeftPx, nullptr, nullptr, 65, 0, 500},
-	{"guide_right_px", nullptr, &ZoominatorController::guideRightPx, nullptr, nullptr, 65, 0, 500},
-	{"cursor_ring_enabled", &ZoominatorController::cursorRingEnabled, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"cursor_ring_idle", &ZoominatorController::cursorRingIdle, nullptr, nullptr, nullptr, 1, 0, 1},
-	{"cursor_ring_size", nullptr, &ZoominatorController::cursorRingSize, nullptr, nullptr, 90, 20, 400},
-	{"cursor_ring_px", nullptr, &ZoominatorController::cursorRingPx, nullptr, nullptr, 6, 1, 40},
-	{"cursor_ring_color", nullptr, nullptr, &ZoominatorController::cursorRingColor, nullptr, 0xFFFFFFFF, 0, 0},
-	{"cursor_ring_rainbow", &ZoominatorController::cursorRingRainbow, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"cursor_ring_sec", nullptr, &ZoominatorController::cursorRingSec, nullptr, nullptr, 10, 2, 120},
-	{"key_display_enabled", &ZoominatorController::keyDisplayEnabled, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"key_display_all", &ZoominatorController::keyDisplayAll, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"key_display_size", nullptr, &ZoominatorController::keyDisplaySize, nullptr, nullptr, 64, 24, 160},
-	{"key_display_y_pct", nullptr, &ZoominatorController::keyDisplayYPct, nullptr, nullptr, 58, 5, 95},
-	{"key_display_sec", nullptr, nullptr, nullptr, &ZoominatorController::keyDisplaySec, 1.7, 0.5, 10.0},
-	{"countdown_default_record", &ZoominatorController::countdownOnDefaultRecord, nullptr, nullptr, nullptr, 0, 0,
-	 1},
-	{"countdown_sec", nullptr, &ZoominatorController::countdownSec, nullptr, nullptr, 3, 1, 10},
-	{"follow_edge_zone_pct", nullptr, &ZoominatorController::followEdgeZonePct, nullptr, nullptr, 0, 0,
+	{"show_status_hud", FIELD(showStatusHud), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"status_hud_corner", nullptr, FIELD(statusHudCorner), nullptr, nullptr, 1, 0, 3},
+	{"guide_enabled", FIELD(guideEnabled), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"guide_top_px", nullptr, FIELD(guideTopPx), nullptr, nullptr, 270, 0, 1500},
+	{"guide_bottom_px", nullptr, FIELD(guideBottomPx), nullptr, nullptr, 670, 0, 1500},
+	{"guide_left_px", nullptr, FIELD(guideLeftPx), nullptr, nullptr, 65, 0, 500},
+	{"guide_right_px", nullptr, FIELD(guideRightPx), nullptr, nullptr, 65, 0, 500},
+	{"cursor_ring_enabled", FIELD(cursorRingEnabled), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"cursor_ring_idle", FIELD(cursorRingIdle), nullptr, nullptr, nullptr, 1, 0, 1},
+	{"cursor_ring_size", nullptr, FIELD(cursorRingSize), nullptr, nullptr, 90, 20, 400},
+	{"cursor_ring_px", nullptr, FIELD(cursorRingPx), nullptr, nullptr, 6, 1, 40},
+	{"cursor_ring_color", nullptr, nullptr, FIELD(cursorRingColor), nullptr, 0xFFFFFFFF, 0, 0},
+	{"cursor_ring_rainbow", FIELD(cursorRingRainbow), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"cursor_ring_sec", nullptr, FIELD(cursorRingSec), nullptr, nullptr, 10, 2, 120},
+	{"key_display_enabled", FIELD(keyDisplayEnabled), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"key_display_all", FIELD(keyDisplayAll), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"key_display_size", nullptr, FIELD(keyDisplaySize), nullptr, nullptr, 64, 24, 160},
+	{"key_display_y_pct", nullptr, FIELD(keyDisplayYPct), nullptr, nullptr, 58, 5, 95},
+	{"key_display_sec", nullptr, nullptr, nullptr, FIELD(keyDisplaySec), 1.7, 0.5, 10.0},
+	{"countdown_default_record", FIELD(countdownOnDefaultRecord), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"countdown_sec", nullptr, FIELD(countdownSec), nullptr, nullptr, 3, 1, 10},
+	{"follow_edge_zone_pct", nullptr, FIELD(followEdgeZonePct), nullptr, nullptr, 0, 0,
 	 ZoominatorController::kFollowEdgeZoneMaxPct},
-	{"rec_limit_sec", nullptr, &ZoominatorController::recLimitSec, nullptr, nullptr, 90, 0, 600},
-	{"show_cursor_marker", &ZoominatorController::showCursorMarker, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"show_marker_when_not_zoomed", &ZoominatorController::showMarkerWhenNotZoomed, nullptr, nullptr, nullptr, 0, 0,
-	 1},
-	{"marker_offset_x", nullptr, &ZoominatorController::markerOffsetX, nullptr, nullptr, 6, -100, 100},
-	{"marker_offset_y", nullptr, &ZoominatorController::markerOffsetY, nullptr, nullptr, 10, -100, 100},
-	{"marker_size", nullptr, &ZoominatorController::markerSize, nullptr, nullptr, 26, kNoMin, kNoMax},
-	{"marker_thickness", nullptr, &ZoominatorController::markerThickness, nullptr, nullptr, 4, kNoMin, kNoMax},
-	{"frame_enabled", &ZoominatorController::frameEnabled, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"frame_color", nullptr, nullptr, &ZoominatorController::frameColor, nullptr, 0xFF2ECC40, 0, 0},
-	{"frame_bg_color", nullptr, nullptr, &ZoominatorController::frameBgColor, nullptr, 0xFF000000, 0, 0},
-	{"frame_bg_color2", nullptr, nullptr, &ZoominatorController::frameBgColor2, nullptr, 0xFF0B3A52, 0, 0},
-	{"frame_bg_mode", nullptr, &ZoominatorController::frameBgMode, nullptr, nullptr, 0, 0, 2},
-	{"frame_bg_angle", nullptr, &ZoominatorController::frameBgAngle, nullptr, nullptr, 90, 0, 360},
-	{"frame_border_px", nullptr, &ZoominatorController::frameBorderPx, nullptr, nullptr, 4, 0, 80},
-	{"frame_radius_px", nullptr, &ZoominatorController::frameRadiusPx, nullptr, nullptr, 24, 0, 400},
-	{"frame_glow_px", nullptr, &ZoominatorController::frameGlowPx, nullptr, nullptr, 80, 0, 200},
-	{"frame_glow_pct", nullptr, &ZoominatorController::frameGlowPct, nullptr, nullptr, 70, 0, 100},
-	{"frame_bg_rainbow", &ZoominatorController::frameBgRainbow, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"frame_border_rainbow", &ZoominatorController::frameBorderRainbow, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"frame_rainbow_sec", nullptr, &ZoominatorController::frameRainbowSec, nullptr, nullptr, 10, 2, 120},
-	{"cam_ring_enabled", &ZoominatorController::camRingEnabled, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"cam_ring_color", nullptr, nullptr, &ZoominatorController::camRingColor, nullptr, 0xFF2EA8DC, 0, 0},
-	{"cam_ring_px", nullptr, &ZoominatorController::camRingPx, nullptr, nullptr, 6, 0, 60},
-	{"cam_glow_px", nullptr, &ZoominatorController::camGlowPx, nullptr, nullptr, 28, 0, 150},
-	{"cam_glow_pct", nullptr, &ZoominatorController::camGlowPct, nullptr, nullptr, 80, 0, 100},
-	{"cam_corner_pct", nullptr, &ZoominatorController::camCornerPct, nullptr, nullptr, 100, 0, 100},
-	{"cam_shadow", &ZoominatorController::camShadow, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"cam_shadow_color", nullptr, nullptr, &ZoominatorController::camShadowColor, nullptr, 0xFF000000, 0, 0},
-	{"cam_shadow_blur", nullptr, &ZoominatorController::camShadowBlur, nullptr, nullptr, 24, 0, 80},
-	{"cam_shadow_x", nullptr, &ZoominatorController::camShadowX, nullptr, nullptr, 0, -60, 60},
-	{"cam_shadow_y", nullptr, &ZoominatorController::camShadowY, nullptr, nullptr, 12, -60, 60},
-	{"cam_shadow_pct", nullptr, &ZoominatorController::camShadowPct, nullptr, nullptr, 50, 0, 100},
-	{"cam_rainbow", &ZoominatorController::camRainbow, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"cam_rainbow_sec", nullptr, &ZoominatorController::camRainbowSec, nullptr, nullptr, 10, 2, 120},
-	{"cam_layout_enabled", &ZoominatorController::camLayoutEnabled, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"cam_idle_x", nullptr, &ZoominatorController::camIdleX, nullptr, nullptr, 960, -20000, 20000},
-	{"cam_idle_y", nullptr, &ZoominatorController::camIdleY, nullptr, nullptr, 540, -20000, 20000},
-	{"cam_idle_size", nullptr, &ZoominatorController::camIdleSize, nullptr, nullptr, 300, 20, 8000},
-	{"cam_zoom_x", nullptr, &ZoominatorController::camZoomX, nullptr, nullptr, 960, -20000, 20000},
-	{"cam_zoom_y", nullptr, &ZoominatorController::camZoomY, nullptr, nullptr, 540, -20000, 20000},
-	{"cam_zoom_size", nullptr, &ZoominatorController::camZoomSize, nullptr, nullptr, 375, 20, 8000},
-	{"idle_follow_x", &ZoominatorController::idleFollowX, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"tilt3d_enabled", &ZoominatorController::tilt3dEnabled, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"tilt3d_max_x", nullptr, nullptr, nullptr, &ZoominatorController::tilt3dMaxX, 12.0, 0.0, 45.0},
-	{"tilt3d_max_y", nullptr, nullptr, nullptr, &ZoominatorController::tilt3dMaxY, 8.0, 0.0, 45.0},
-	{"tilt3d_perspective", nullptr, nullptr, nullptr, &ZoominatorController::tilt3dPerspective, 2.0, 0.8, 8.0},
-	{"tilt3d_invert", &ZoominatorController::tilt3dInvert, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"tilt3d_in_zoom", &ZoominatorController::tilt3dInZoom, nullptr, nullptr, nullptr, 1, 0, 1},
-	{"auto_on_click", &ZoominatorController::autoOnClick, nullptr, nullptr, nullptr, 1, 0, 1},
-	{"auto_on_typing", &ZoominatorController::autoOnTyping, nullptr, nullptr, nullptr, 1, 0, 1},
-	{"caret_follow", &ZoominatorController::caretFollow, nullptr, nullptr, nullptr, 1, 0, 1},
-	{"auto_hold_ms", nullptr, &ZoominatorController::autoHoldMs, nullptr, nullptr, 2500, 300, 60000},
-	{"auto_zoom_out_enabled", &ZoominatorController::autoZoomOutEnabled, nullptr, nullptr, nullptr, 1, 0, 1},
-	{"focus_enabled", &ZoominatorController::focusEnabled, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"show_focus_when_not_zoomed", &ZoominatorController::showFocusWhenNotZoomed, nullptr, nullptr, nullptr, 0, 0,
-	 1},
-	{"focus_dim_pct", nullptr, &ZoominatorController::focusDimPct, nullptr, nullptr, 55, 0, 100},
-	{"focus_blur_px", nullptr, &ZoominatorController::focusBlurPx, nullptr, nullptr, 16, 0, 60},
-	{"center_focus", &ZoominatorController::centerFocus, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"portrait_cover", &ZoominatorController::portraitCover, nullptr, nullptr, nullptr, 1, 0, 1},
-	{"debug", &ZoominatorController::debug, nullptr, nullptr, nullptr, 0, 0, 1},
+	{"rec_limit_sec", nullptr, FIELD(recLimitSec), nullptr, nullptr, 90, 0, 600},
+	{"show_cursor_marker", FIELD(showCursorMarker), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"show_marker_when_not_zoomed", FIELD(showMarkerWhenNotZoomed), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"marker_offset_x", nullptr, FIELD(markerOffsetX), nullptr, nullptr, 6, -100, 100},
+	{"marker_offset_y", nullptr, FIELD(markerOffsetY), nullptr, nullptr, 10, -100, 100},
+	{"marker_size", nullptr, FIELD(markerSize), nullptr, nullptr, 26, kNoMin, kNoMax},
+	{"marker_thickness", nullptr, FIELD(markerThickness), nullptr, nullptr, 4, kNoMin, kNoMax},
+	{"frame_enabled", FIELD(frameEnabled), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"frame_color", nullptr, nullptr, FIELD(frameColor), nullptr, 0xFF2ECC40, 0, 0},
+	{"frame_bg_color", nullptr, nullptr, FIELD(frameBgColor), nullptr, 0xFF000000, 0, 0},
+	{"frame_bg_color2", nullptr, nullptr, FIELD(frameBgColor2), nullptr, 0xFF0B3A52, 0, 0},
+	{"frame_bg_mode", nullptr, FIELD(frameBgMode), nullptr, nullptr, 0, 0, 2},
+	{"frame_bg_angle", nullptr, FIELD(frameBgAngle), nullptr, nullptr, 90, 0, 360},
+	{"frame_border_px", nullptr, FIELD(frameBorderPx), nullptr, nullptr, 4, 0, 80},
+	{"frame_radius_px", nullptr, FIELD(frameRadiusPx), nullptr, nullptr, 24, 0, 400},
+	{"frame_glow_px", nullptr, FIELD(frameGlowPx), nullptr, nullptr, 80, 0, 200},
+	{"frame_glow_pct", nullptr, FIELD(frameGlowPct), nullptr, nullptr, 70, 0, 100},
+	{"frame_bg_rainbow", FIELD(frameBgRainbow), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"frame_border_rainbow", FIELD(frameBorderRainbow), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"frame_rainbow_sec", nullptr, FIELD(frameRainbowSec), nullptr, nullptr, 10, 2, 120},
+	{"cam_ring_enabled", FIELD(camRingEnabled), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"cam_ring_color", nullptr, nullptr, FIELD(camRingColor), nullptr, 0xFF2EA8DC, 0, 0},
+	{"cam_ring_px", nullptr, FIELD(camRingPx), nullptr, nullptr, 6, 0, 60},
+	{"cam_glow_px", nullptr, FIELD(camGlowPx), nullptr, nullptr, 28, 0, 150},
+	{"cam_glow_pct", nullptr, FIELD(camGlowPct), nullptr, nullptr, 80, 0, 100},
+	{"cam_corner_pct", nullptr, FIELD(camCornerPct), nullptr, nullptr, 100, 0, 100},
+	{"cam_shadow", FIELD(camShadow), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"cam_shadow_color", nullptr, nullptr, FIELD(camShadowColor), nullptr, 0xFF000000, 0, 0},
+	{"cam_shadow_blur", nullptr, FIELD(camShadowBlur), nullptr, nullptr, 24, 0, 80},
+	{"cam_shadow_x", nullptr, FIELD(camShadowX), nullptr, nullptr, 0, -60, 60},
+	{"cam_shadow_y", nullptr, FIELD(camShadowY), nullptr, nullptr, 12, -60, 60},
+	{"cam_shadow_pct", nullptr, FIELD(camShadowPct), nullptr, nullptr, 50, 0, 100},
+	{"cam_rainbow", FIELD(camRainbow), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"cam_rainbow_sec", nullptr, FIELD(camRainbowSec), nullptr, nullptr, 10, 2, 120},
+	{"cam_layout_enabled", FIELD(camLayoutEnabled), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"cam_idle_x", nullptr, FIELD(camIdleX), nullptr, nullptr, 960, -20000, 20000},
+	{"cam_idle_y", nullptr, FIELD(camIdleY), nullptr, nullptr, 540, -20000, 20000},
+	{"cam_idle_size", nullptr, FIELD(camIdleSize), nullptr, nullptr, 300, 20, 8000},
+	{"cam_zoom_x", nullptr, FIELD(camZoomX), nullptr, nullptr, 960, -20000, 20000},
+	{"cam_zoom_y", nullptr, FIELD(camZoomY), nullptr, nullptr, 540, -20000, 20000},
+	{"cam_zoom_size", nullptr, FIELD(camZoomSize), nullptr, nullptr, 375, 20, 8000},
+	{"idle_follow_x", FIELD(idleFollowX), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"tilt3d_enabled", FIELD(tilt3dEnabled), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"tilt3d_max_x", nullptr, nullptr, nullptr, FIELD(tilt3dMaxX), 12.0, 0.0, 45.0},
+	{"tilt3d_max_y", nullptr, nullptr, nullptr, FIELD(tilt3dMaxY), 8.0, 0.0, 45.0},
+	{"tilt3d_perspective", nullptr, nullptr, nullptr, FIELD(tilt3dPerspective), 2.0, 0.8, 8.0},
+	{"tilt3d_invert", FIELD(tilt3dInvert), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"tilt3d_in_zoom", FIELD(tilt3dInZoom), nullptr, nullptr, nullptr, 1, 0, 1},
+	{"auto_on_click", FIELD(autoOnClick), nullptr, nullptr, nullptr, 1, 0, 1},
+	{"auto_on_typing", FIELD(autoOnTyping), nullptr, nullptr, nullptr, 1, 0, 1},
+	{"caret_follow", FIELD(caretFollow), nullptr, nullptr, nullptr, 1, 0, 1},
+	{"auto_hold_ms", nullptr, FIELD(autoHoldMs), nullptr, nullptr, 2500, 300, 60000},
+	{"auto_zoom_out_enabled", FIELD(autoZoomOutEnabled), nullptr, nullptr, nullptr, 1, 0, 1},
+	{"focus_enabled", FIELD(focusEnabled), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"show_focus_when_not_zoomed", FIELD(showFocusWhenNotZoomed), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"focus_dim_pct", nullptr, FIELD(focusDimPct), nullptr, nullptr, 55, 0, 100},
+	{"focus_blur_px", nullptr, FIELD(focusBlurPx), nullptr, nullptr, 16, 0, 60},
+	{"center_focus", FIELD(centerFocus), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"portrait_cover", FIELD(portraitCover), nullptr, nullptr, nullptr, 1, 0, 1},
+	{"debug", FIELD(debug), nullptr, nullptr, nullptr, 0, 0, 1},
 };
 
 void reset_scalar_settings(ZoominatorController &c)
 {
 	for (const ScalarSetting &d : kScalarSettings) {
 		if (d.boolMember)
-			c.*d.boolMember = d.def != 0;
+			*d.boolMember(c) = d.def != 0;
 		else if (d.intMember)
-			c.*d.intMember = (int)d.def;
+			*d.intMember(c) = (int)d.def;
 		else if (d.dblMember)
-			c.*d.dblMember = d.def;
+			*d.dblMember(c) = d.def;
 		else
-			c.*d.uintMember = (uint32_t)d.def;
+			*d.uintMember(c) = (uint32_t)d.def;
 	}
 }
 
@@ -218,27 +218,27 @@ void load_scalar_settings(ZoominatorController &c, obs_data_t *data)
 		if (!obs_data_has_user_value(data, d.key))
 			continue;
 		if (d.boolMember)
-			c.*d.boolMember = obs_data_get_bool(data, d.key);
+			*d.boolMember(c) = obs_data_get_bool(data, d.key);
 		else if (d.intMember)
-			c.*d.intMember = std::clamp((int)obs_data_get_int(data, d.key), (int)d.lo, (int)d.hi);
+			*d.intMember(c) = std::clamp((int)obs_data_get_int(data, d.key), (int)d.lo, (int)d.hi);
 		else if (d.dblMember)
-			c.*d.dblMember = clampd(obs_data_get_double(data, d.key), d.lo, d.hi);
+			*d.dblMember(c) = clampd(obs_data_get_double(data, d.key), d.lo, d.hi);
 		else
-			c.*d.uintMember = (uint32_t)obs_data_get_int(data, d.key);
+			*d.uintMember(c) = (uint32_t)obs_data_get_int(data, d.key);
 	}
 }
 
-void save_scalar_settings(const ZoominatorController &c, obs_data_t *data)
+void save_scalar_settings(ZoominatorController &c, obs_data_t *data)
 {
 	for (const ScalarSetting &d : kScalarSettings) {
 		if (d.boolMember)
-			obs_data_set_bool(data, d.key, c.*d.boolMember);
+			obs_data_set_bool(data, d.key, *d.boolMember(c));
 		else if (d.intMember)
-			obs_data_set_int(data, d.key, c.*d.intMember);
+			obs_data_set_int(data, d.key, *d.intMember(c));
 		else if (d.dblMember)
-			obs_data_set_double(data, d.key, c.*d.dblMember);
+			obs_data_set_double(data, d.key, *d.dblMember(c));
 		else
-			obs_data_set_int(data, d.key, (long long)(c.*d.uintMember));
+			obs_data_set_int(data, d.key, (long long)(*d.uintMember(c)));
 	}
 }
 } // namespace
