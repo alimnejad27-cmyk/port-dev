@@ -536,7 +536,6 @@ void ZoominatorController::attachBlurFilters()
 		if (!filter)
 			continue;
 		state.blurTarget = obs_source_get_ref(src);
-		state.blurFilter = filter;
 		++attached;
 		if (focus.showWhenNotZoomed) {
 			/* Start from the not-zoomed look so the blur does not drop out until the
@@ -557,6 +556,9 @@ void ZoominatorController::attachBlurFilters()
 							   std::min(12.0f, (float)focus.blurPx / shown), 1.0f);
 			}
 		}
+		/* Published last, with its first values already set. */
+		std::lock_guard<std::mutex> lock(blurMutex);
+		state.blurFilter = filter;
 	}
 	if (attached == 0) {
 		blurUnavailable = true;
@@ -564,13 +566,27 @@ void ZoominatorController::attachBlurFilters()
 	}
 }
 
+void ZoominatorController::syncBlurFilters()
+{
+	const bool attached = std::any_of(sceneItems.begin(), sceneItems.end(),
+					  [](const SceneItemState &state) { return state.blurFilter != nullptr; });
+	if (!wantsBlur())
+		detachBlurFilters();
+	else if (!attached && !blurUnavailable)
+		attachBlurFilters();
+}
+
 void ZoominatorController::detachBlurFilters()
 {
 	for (auto &state : sceneItems) {
 		if (!state.blurFilter)
 			continue;
-		zoominator_blur::detach(state.blurTarget, state.blurFilter);
-		state.blurFilter = nullptr;
+		obs_source_t *filter = nullptr;
+		{
+			std::lock_guard<std::mutex> lock(blurMutex);
+			std::swap(filter, state.blurFilter);
+		}
+		zoominator_blur::detach(state.blurTarget, filter);
 		if (state.blurTarget) {
 			obs_source_release(state.blurTarget);
 			state.blurTarget = nullptr;

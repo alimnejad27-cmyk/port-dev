@@ -657,6 +657,10 @@ private:
 	bool wantsBlur() const { return focus.enabled && focus.style != FocusStyle::Dim; }
 	bool wantsDim() const { return focus.enabled && (focus.style != FocusStyle::Blur || blurUnavailable); }
 	void attachBlurFilters();
+	/* While the engine runs: adds or removes the filters when the focus settings change. */
+	void syncBlurFilters();
+	/* Guards SceneItemState::blurFilter, which the graphics thread reads while the main thread may change it. */
+	std::mutex blurMutex;
 	/* Blur while not zoomed: filters on the target sources, owned separately from
 	 * sceneItems (which only exists while zooming). Main thread only. */
 	struct IdleBlur {

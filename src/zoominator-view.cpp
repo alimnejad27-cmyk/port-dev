@@ -299,6 +299,7 @@ void ZoominatorController::applyItemTransforms(const ViewTransform &tf, const Cu
 
 		state.lastAppliedValid = true;
 
+		std::lock_guard<std::mutex> blurLock(blurMutex);
 		if (state.blurFilter) {
 			/* The cursor is in unzoomed scene coordinates, so mapping it through the
 			 * item's original transform gives the source pixel under it directly;
