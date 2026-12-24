@@ -2214,14 +2214,15 @@ void ZoominatorDialog::loadFromController()
 		cmbStatusHudCorner->setEnabled(c.showStatusHud);
 		spRecLimit->setValue(c.recLimitSec);
 		spRecLimit->setEnabled(c.showStatusHud);
-		chkSoundEnabled->setChecked(c.soundEnabled);
+		chkSoundEnabled->setChecked(c.sound.enabled);
 		for (int i = 0; i < ZoominatorController::kSoundSlots; ++i) {
-			chkSoundOn[i]->setChecked(c.soundOn[i]);
-			spSoundVolume[i]->setValue(c.soundVolume[i]);
-			editSoundName[i]->setText(c.soundFile[i].isEmpty() ? T("Dialog.SoundBuiltIn") : c.soundName[i]);
+			chkSoundOn[i]->setChecked(c.sound.on[i]);
+			spSoundVolume[i]->setValue(c.sound.volume[i]);
+			editSoundName[i]->setText(c.sound.file[i].isEmpty() ? T("Dialog.SoundBuiltIn")
+									    : c.sound.name[i]);
 		}
 		{
-			const int mi = cmbSoundTypingMode->findData(c.soundTypingMode);
+			const int mi = cmbSoundTypingMode->findData(c.sound.typingMode);
 			cmbSoundTypingMode->setCurrentIndex(mi >= 0 ? mi : 0);
 		}
 	}
@@ -2377,12 +2378,12 @@ void ZoominatorDialog::applyToController()
 	c.showStatusHud = chkStatusHud->isChecked();
 	c.statusHudCorner = cmbStatusHudCorner->currentData().toInt();
 	c.recLimitSec = spRecLimit->value();
-	c.soundEnabled = chkSoundEnabled->isChecked();
+	c.sound.enabled = chkSoundEnabled->isChecked();
 	for (int i = 0; i < ZoominatorController::kSoundSlots; ++i) {
-		c.soundVolume[i] = spSoundVolume[i]->value();
-		c.soundOn[i] = chkSoundOn[i]->isChecked();
+		c.sound.volume[i] = spSoundVolume[i]->value();
+		c.sound.on[i] = chkSoundOn[i]->isChecked();
 	}
-	c.soundTypingMode = cmbSoundTypingMode->currentData().toString();
+	c.sound.typingMode = cmbSoundTypingMode->currentData().toString();
 
 	c.includedSources.clear();
 	if (lstSources) {
@@ -2623,14 +2624,14 @@ void ZoominatorDialog::browseSound(int slot)
 	const QString dest = QDir(dir).filePath(QString::fromLatin1(kSoundBase[slot]) + QStringLiteral(".") +
 						QFileInfo(picked).suffix().toLower());
 	if (!QFile::copy(picked, dest)) {
-		c.soundFile[slot].clear();
-		c.soundName[slot].clear();
+		c.sound.file[slot].clear();
+		c.sound.name[slot].clear();
 		editSoundName[slot]->setText(T("Dialog.SoundBuiltIn"));
 		lblStatus->setText(T("Dialog.SoundCopyFailed"));
 	} else {
-		c.soundFile[slot] = dest;
-		c.soundName[slot] = QFileInfo(picked).fileName();
-		editSoundName[slot]->setText(c.soundName[slot]);
+		c.sound.file[slot] = dest;
+		c.sound.name[slot] = QFileInfo(picked).fileName();
+		editSoundName[slot]->setText(c.sound.name[slot]);
 		lblStatus->setText(T("Dialog.SoundCopied"));
 	}
 	c.saveSettings();
@@ -2644,8 +2645,8 @@ void ZoominatorDialog::resetSound(int slot)
 	const QString dir = c.soundDir();
 	if (!dir.isEmpty())
 		removeSoundFiles(dir, slot);
-	c.soundFile[slot].clear();
-	c.soundName[slot].clear();
+	c.sound.file[slot].clear();
+	c.sound.name[slot].clear();
 	editSoundName[slot]->setText(T("Dialog.SoundBuiltIn"));
 	c.saveSettings();
 	c.ensureSoundSources();
@@ -2654,8 +2655,8 @@ void ZoominatorDialog::resetSound(int slot)
 void ZoominatorDialog::playSoundPreview(int slot)
 {
 	auto &c = ZoominatorController::instance();
-	c.soundVolume[slot] = spSoundVolume[slot]->value();
-	c.soundTypingMode = cmbSoundTypingMode->currentData().toString();
+	c.sound.volume[slot] = spSoundVolume[slot]->value();
+	c.sound.typingMode = cmbSoundTypingMode->currentData().toString();
 	c.previewSound(slot);
 }
 

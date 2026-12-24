@@ -248,15 +248,17 @@ public:
 	QString manualZoomOutSequence;
 	QString focusToggleSequence;
 
-	/* Sound effects. Files the user picked are copied into the plugin's config
-	 * folder (sounds/); empty means the bundled default. */
-	bool soundEnabled = false;
 	static constexpr int kSoundSlots = 4;
-	bool soundOn[kSoundSlots] = {true, true, true, true}; /* each sound can be switched off on its own */
-	QString soundFile[kSoundSlots]; /* 0 = zoom in, 1 = zoom out, 2 = typing, 3 = mouse click */
-	QString soundName[kSoundSlots]; /* original file name, for display */
-	int soundVolume[kSoundSlots] = {80, 80, 60, 70};
-	QString soundTypingMode = QStringLiteral("tick"); /* "tick" or "loop" */
+	/* Sound effects. Files the user picked are copied into the plugin's config folder (sounds/); empty means the
+	 * bundled default. */
+	struct SoundSettings {
+		bool enabled = false;
+		bool on[kSoundSlots] = {true, true, true, true}; /* each sound can be switched off on its own */
+		QString file[kSoundSlots]; /* 0 = zoom in, 1 = zoom out, 2 = typing, 3 = mouse click */
+		QString name[kSoundSlots]; /* original file name, for display */
+		int volume[kSoundSlots] = {80, 80, 60, 70};
+		QString typingMode = QStringLiteral("tick"); /* "tick" or "loop" */
+	} sound;
 	QString focusOnSequence;
 	QString focusOffSequence;
 	bool followMouseRuntimeEnabled = true;
@@ -730,6 +732,15 @@ private:
 		int left = 0;
 		bool recordButtonFilterInstalled = false;
 	} countdownRt;
+	/* Runtime state of the sound effect (not user settings). Main thread only. */
+	struct SoundRuntime {
+		obs_source_t *src[kSoundSlots] = {nullptr, nullptr, nullptr, nullptr};
+		QString srcPath[kSoundSlots];
+		QString srcLoop[kSoundSlots];
+		qint64 clickLastMs = 0;
+		qint64 typingLastMs = 0;
+		bool typingLooping = false;
+	} soundRt;
 	void publishDimSheet(); /* main thread, not zoomed: the screen's resting rectangle for the dim mask */
 	obs_source_t *frameSource = nullptr;
 	/* How many of the overlay items (guide, cursor ring, key display) are in the scene; they share the top of it. */
@@ -759,12 +770,6 @@ private:
 	HotkeyBinding manualZoomInBinding;
 	HotkeyBinding manualZoomOutBinding;
 	HotkeyBinding focusToggleBinding;
-	obs_source_t *soundSrc[kSoundSlots] = {nullptr, nullptr, nullptr, nullptr};
-	QString soundSrcPath[kSoundSlots];
-	QString soundSrcLoop[kSoundSlots];
-	qint64 soundClickLastMs = 0;
-	qint64 soundTypingLastMs = 0;
-	bool soundTypingLooping = false;
 	void typingLoopWatch();
 	QString effectiveSoundFile(int slot) const;
 	HotkeyBinding focusOnBinding;

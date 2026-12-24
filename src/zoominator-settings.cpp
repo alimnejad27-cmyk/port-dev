@@ -287,17 +287,17 @@ void ZoominatorController::loadSettings()
 	manualZoomInSequence.clear();
 	manualZoomOutSequence.clear();
 	focusToggleSequence.clear();
-	soundEnabled = false;
+	sound.enabled = false;
 	for (int i = 0; i < kSoundSlots; ++i) {
-		soundOn[i] = true;
-		soundFile[i].clear();
-		soundName[i].clear();
+		sound.on[i] = true;
+		sound.file[i].clear();
+		sound.name[i].clear();
 	}
-	soundVolume[0] = 80;
-	soundVolume[1] = 80;
-	soundVolume[2] = 60;
-	soundVolume[3] = 70;
-	soundTypingMode = QStringLiteral("tick");
+	sound.volume[0] = 80;
+	sound.volume[1] = 80;
+	sound.volume[2] = 60;
+	sound.volume[3] = 70;
+	sound.typingMode = QStringLiteral("tick");
 	focusOnSequence.clear();
 	focusOffSequence.clear();
 	followMouseRuntimeEnabled = true;
@@ -452,18 +452,18 @@ void ZoominatorController::loadSettings()
 		static const char *volKeys[kSoundSlots] = {"sound_zoom_in_volume", "sound_zoom_out_volume",
 							   "sound_typing_volume", "sound_click_volume"};
 		if (obs_data_has_user_value(data, "sound_enabled"))
-			soundEnabled = obs_data_get_bool(data, "sound_enabled");
+			sound.enabled = obs_data_get_bool(data, "sound_enabled");
 		for (int i = 0; i < kSoundSlots; ++i) {
-			soundFile[i] = getStr(fileKeys[i]);
-			soundName[i] = getStr(nameKeys[i]);
-			soundOn[i] = obs_data_has_user_value(data, onKeys[i]) ? obs_data_get_bool(data, onKeys[i])
-									      : true;
+			sound.file[i] = getStr(fileKeys[i]);
+			sound.name[i] = getStr(nameKeys[i]);
+			sound.on[i] = obs_data_has_user_value(data, onKeys[i]) ? obs_data_get_bool(data, onKeys[i])
+									       : true;
 			if (obs_data_has_user_value(data, volKeys[i]))
-				soundVolume[i] = std::clamp((int)obs_data_get_int(data, volKeys[i]), 0, 100);
+				sound.volume[i] = std::clamp((int)obs_data_get_int(data, volKeys[i]), 0, 100);
 		}
-		soundTypingMode = getStr("sound_typing_mode");
-		if (soundTypingMode != "loop")
-			soundTypingMode = "tick";
+		sound.typingMode = getStr("sound_typing_mode");
+		if (sound.typingMode != "loop")
+			sound.typingMode = "tick";
 	}
 	focusOnSequence = getStr("focus_on_hotkey");
 	focusOffSequence = getStr("focus_off_hotkey");
@@ -963,24 +963,24 @@ void ZoominatorController::saveSettings()
 	}
 	obs_data_set_string(data, "manual_zoom_out_hotkey", manualZoomOutSequence.toUtf8().constData());
 	obs_data_set_string(data, "focus_toggle_hotkey", focusToggleSequence.toUtf8().constData());
-	obs_data_set_bool(data, "sound_enabled", soundEnabled);
-	obs_data_set_string(data, "sound_zoom_in_file", soundFile[0].toUtf8().constData());
-	obs_data_set_string(data, "sound_zoom_out_file", soundFile[1].toUtf8().constData());
-	obs_data_set_string(data, "sound_typing_file", soundFile[2].toUtf8().constData());
-	obs_data_set_string(data, "sound_zoom_in_name", soundName[0].toUtf8().constData());
-	obs_data_set_string(data, "sound_zoom_out_name", soundName[1].toUtf8().constData());
-	obs_data_set_string(data, "sound_typing_name", soundName[2].toUtf8().constData());
-	obs_data_set_string(data, "sound_click_file", soundFile[3].toUtf8().constData());
-	obs_data_set_string(data, "sound_click_name", soundName[3].toUtf8().constData());
-	obs_data_set_bool(data, "sound_click_on", soundOn[3]);
-	obs_data_set_int(data, "sound_click_volume", soundVolume[3]);
-	obs_data_set_bool(data, "sound_zoom_in_on", soundOn[0]);
-	obs_data_set_bool(data, "sound_zoom_out_on", soundOn[1]);
-	obs_data_set_bool(data, "sound_typing_on", soundOn[2]);
-	obs_data_set_int(data, "sound_zoom_in_volume", soundVolume[0]);
-	obs_data_set_int(data, "sound_zoom_out_volume", soundVolume[1]);
-	obs_data_set_int(data, "sound_typing_volume", soundVolume[2]);
-	obs_data_set_string(data, "sound_typing_mode", soundTypingMode.toUtf8().constData());
+	obs_data_set_bool(data, "sound_enabled", sound.enabled);
+	obs_data_set_string(data, "sound_zoom_in_file", sound.file[0].toUtf8().constData());
+	obs_data_set_string(data, "sound_zoom_out_file", sound.file[1].toUtf8().constData());
+	obs_data_set_string(data, "sound_typing_file", sound.file[2].toUtf8().constData());
+	obs_data_set_string(data, "sound_zoom_in_name", sound.name[0].toUtf8().constData());
+	obs_data_set_string(data, "sound_zoom_out_name", sound.name[1].toUtf8().constData());
+	obs_data_set_string(data, "sound_typing_name", sound.name[2].toUtf8().constData());
+	obs_data_set_string(data, "sound_click_file", sound.file[3].toUtf8().constData());
+	obs_data_set_string(data, "sound_click_name", sound.name[3].toUtf8().constData());
+	obs_data_set_bool(data, "sound_click_on", sound.on[3]);
+	obs_data_set_int(data, "sound_click_volume", sound.volume[3]);
+	obs_data_set_bool(data, "sound_zoom_in_on", sound.on[0]);
+	obs_data_set_bool(data, "sound_zoom_out_on", sound.on[1]);
+	obs_data_set_bool(data, "sound_typing_on", sound.on[2]);
+	obs_data_set_int(data, "sound_zoom_in_volume", sound.volume[0]);
+	obs_data_set_int(data, "sound_zoom_out_volume", sound.volume[1]);
+	obs_data_set_int(data, "sound_typing_volume", sound.volume[2]);
+	obs_data_set_string(data, "sound_typing_mode", sound.typingMode.toUtf8().constData());
 	obs_data_set_string(data, "focus_on_hotkey", focusOnSequence.toUtf8().constData());
 	obs_data_set_string(data, "focus_off_hotkey", focusOffSequence.toUtf8().constData());
 	/* Kept so a downgrade to an older build still finds a setting it understands. */
