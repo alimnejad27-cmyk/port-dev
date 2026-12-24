@@ -292,18 +292,21 @@ public:
 		bool rainbow = false;
 		int sec = 10;
 	} cursorRing;
-	bool keyDisplayEnabled = false; /* pressed shortcuts shown as key caps in the video */
-	bool keyDisplayAll = false;     /* also plain keys, not only shortcuts */
-	int keyDisplaySize = 64;        /* key cap text height for a 1080-wide canvas */
-	int keyDisplayYPct = 58;        /* vertical position, percent of the canvas height */
-	double keyDisplaySec = 1.7;     /* seconds the key caps stay after the last key press, fade-out included */
-	QList<int> keyDisplayIgnoreQt;  /* Qt key combinations (key + modifiers) that the key display never shows */
 	static constexpr int kMaxIgnoredKeys = 32;
-	std::atomic<int>
-		keyIgnoreVk[kMaxIgnoredKeys]{}; /* the same keys as virtual-key codes, read by the keyboard hook */
-	std::atomic<int>
-		keyIgnoreMods[kMaxIgnoredKeys]{}; /* modifier bits of each entry: 1 Ctrl, 2 Alt, 4 Shift, 8 Win */
-	std::atomic<int> keyIgnoreCount{0};
+	/* Pressed shortcuts shown as key caps in the video. */
+	struct KeyDisplaySettings {
+		bool enabled = false;
+		bool all = false;    /* also plain keys, not only shortcuts */
+		int size = 64;       /* key cap text height for a 1080-wide canvas */
+		int yPct = 58;       /* vertical position, percent of the canvas height */
+		double sec = 1.7;    /* seconds the key caps stay after the last key press, fade-out included */
+		QList<int> ignoreQt; /* Qt key combinations (key + modifiers) that are never shown */
+		std::atomic<int>
+			ignoreVk[kMaxIgnoredKeys]{}; /* the same keys as virtual-key codes, read by the keyboard hook */
+		std::atomic<int>
+			ignoreMods[kMaxIgnoredKeys]{}; /* modifier bits of each entry: 1 Ctrl, 2 Alt, 4 Shift, 8 Win */
+		std::atomic<int> ignoreCount{0};
+	} keys;
 	bool countdownOnDefaultRecord = false; /* OBS's own Start Recording button also counts down first */
 	int countdownSec = 3; /* seconds counted down before a recording that is started with the countdown */
 	int recLimitSec = 90; /* the badge turns amber 10 s before this and red after it; 0 = no limit */
@@ -713,14 +716,17 @@ private:
 		obs_source_t *source = nullptr;
 		bool shown = false;
 	} cursorRingRt;
+	/* Runtime state of the key display (not user settings). Main thread only. */
+	struct KeyDisplayRuntime {
+		obs_source_t *source = nullptr;
+		bool shown = false;
+	} keysRt;
 	void publishDimSheet(); /* main thread, not zoomed: the screen's resting rectangle for the dim mask */
 	obs_source_t *frameSource = nullptr;
-	obs_source_t *keysSource = nullptr;
-	bool keysShown = false;
 	/* How many of the overlay items (guide, cursor ring, key display) are in the scene; they share the top of it. */
 	int overlayCount() const
 	{
-		return (guideRt.shown ? 1 : 0) + (cursorRingRt.shown ? 1 : 0) + (keysShown ? 1 : 0);
+		return (guideRt.shown ? 1 : 0) + (cursorRingRt.shown ? 1 : 0) + (keysRt.shown ? 1 : 0);
 	}
 	class ZoominatorCountdown *countdownWidget = nullptr;
 	QTimer countdownTimer;

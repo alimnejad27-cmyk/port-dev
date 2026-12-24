@@ -13,7 +13,7 @@
 /* Main thread. Paints the key caps for a label such as "Ctrl + Shift + P" and shows them. */
 void ZoominatorController::showKeyLabel(const QString &label)
 {
-	if (shuttingDown || !keyDisplayEnabled || label.isEmpty())
+	if (shuttingDown || !keys.enabled || label.isEmpty())
 		return;
 
 	obs_video_info ovi{};
@@ -21,7 +21,7 @@ void ZoominatorController::showKeyLabel(const QString &label)
 		return;
 	/* Sizes are given for a 1080-wide canvas. */
 	const double k = (double)std::min(ovi.base_width, ovi.base_height) / 1080.0;
-	const double textPx = std::clamp(keyDisplaySize, 24, 160) * k;
+	const double textPx = std::clamp(keys.size, 24, 160) * k;
 
 	QFont font(QStringLiteral("Segoe UI"));
 	font.setPixelSize(std::max(8, (int)std::lround(textPx)));
@@ -117,8 +117,8 @@ void ZoominatorController::showKeyLabel(const QString &label)
 	std::vector<uint8_t> bytes((size_t)imgW * (size_t)imgH * 4u);
 	for (int y = 0; y < imgH; ++y)
 		memcpy(bytes.data() + (size_t)y * (size_t)imgW * 4u, img.constScanLine(y), (size_t)imgW * 4u);
-	zoominator_keys::setPlacement(std::clamp(keyDisplayYPct, 5, 95));
-	zoominator_keys::setDuration(keyDisplaySec);
+	zoominator_keys::setPlacement(std::clamp(keys.yPct, 5, 95));
+	zoominator_keys::setDuration(keys.sec);
 	zoominator_keys::show(bytes, imgW, imgH);
 }
 
@@ -128,14 +128,14 @@ void ZoominatorController::refreshKeyDisplay()
 	if (shuttingDown)
 		return;
 
-	if (!keyDisplayEnabled) {
+	if (!keys.enabled) {
 		zoominator_keys::hide();
-		if (keysShown)
+		if (keysRt.shown)
 			hideKeyDisplayInAllScenes();
 		return;
 	}
-	zoominator_keys::setPlacement(std::clamp(keyDisplayYPct, 5, 95));
-	zoominator_keys::setDuration(keyDisplaySec);
+	zoominator_keys::setPlacement(std::clamp(keys.yPct, 5, 95));
+	zoominator_keys::setDuration(keys.sec);
 
 	obs_source_t *sceneSource = obs_frontend_get_current_scene();
 	obs_scene_t *scene = sceneSource ? obs_scene_from_source(sceneSource) : nullptr;
@@ -149,16 +149,16 @@ void ZoominatorController::refreshKeyDisplay()
 		~Guard() { obs_source_release(s); }
 	} guard{sceneSource};
 
-	if (!keysSource) {
-		keysSource = zoominator_keys::create();
-		if (!keysSource)
+	if (!keysRt.source) {
+		keysRt.source = zoominator_keys::create();
+		if (!keysRt.source)
 			return;
 	}
 
-	obs_sceneitem_t *item = find_scene_item_for_source(scene, keysSource);
+	obs_sceneitem_t *item = find_scene_item_for_source(scene, keysRt.source);
 	bool fresh = false;
 	if (!item) {
-		item = obs_scene_add(scene, keysSource);
+		item = obs_scene_add(scene, keysRt.source);
 		if (!item)
 			return;
 		obs_sceneitem_set_alignment(item, OBS_ALIGN_LEFT | OBS_ALIGN_TOP);
@@ -172,7 +172,7 @@ void ZoominatorController::refreshKeyDisplay()
 		obs_sceneitem_set_locked(item, true);
 		fresh = true;
 	}
-	keysShown = true; /* counts as an overlay from here on, so the others make room */
+	keysRt.shown = true; /* counts as an overlay from here on, so the others make room */
 
 	int count = 0;
 	obs_scene_enum_items(
@@ -191,9 +191,9 @@ void ZoominatorController::refreshKeyDisplay()
 
 void ZoominatorController::hideKeyDisplayInAllScenes()
 {
-	keysShown = false;
+	keysRt.shown = false;
 	zoominator_keys::hide();
-	if (!keysSource)
+	if (!keysRt.source)
 		return;
 
 	obs_frontend_source_list scenes{};
@@ -203,7 +203,7 @@ void ZoominatorController::hideKeyDisplayInAllScenes()
 		obs_scene_t *scene = sceneSource ? obs_scene_from_source(sceneSource) : nullptr;
 		if (!scene)
 			continue;
-		if (obs_sceneitem_t *item = find_scene_item_for_source(scene, keysSource)) {
+		if (obs_sceneitem_t *item = find_scene_item_for_source(scene, keysRt.source)) {
 			if (obs_sceneitem_visible(item))
 				obs_sceneitem_set_visible(item, false);
 		}

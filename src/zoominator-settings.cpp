@@ -127,11 +127,11 @@ constexpr ScalarSetting kScalarSettings[] = {
 	{"cursor_ring_color", nullptr, nullptr, FIELD(cursorRing.color), nullptr, 0xFFFFFFFF, 0, 0},
 	{"cursor_ring_rainbow", FIELD(cursorRing.rainbow), nullptr, nullptr, nullptr, 0, 0, 1},
 	{"cursor_ring_sec", nullptr, FIELD(cursorRing.sec), nullptr, nullptr, 10, 2, 120},
-	{"key_display_enabled", FIELD(keyDisplayEnabled), nullptr, nullptr, nullptr, 0, 0, 1},
-	{"key_display_all", FIELD(keyDisplayAll), nullptr, nullptr, nullptr, 0, 0, 1},
-	{"key_display_size", nullptr, FIELD(keyDisplaySize), nullptr, nullptr, 64, 24, 160},
-	{"key_display_y_pct", nullptr, FIELD(keyDisplayYPct), nullptr, nullptr, 58, 5, 95},
-	{"key_display_sec", nullptr, nullptr, nullptr, FIELD(keyDisplaySec), 1.7, 0.5, 10.0},
+	{"key_display_enabled", FIELD(keys.enabled), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"key_display_all", FIELD(keys.all), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"key_display_size", nullptr, FIELD(keys.size), nullptr, nullptr, 64, 24, 160},
+	{"key_display_y_pct", nullptr, FIELD(keys.yPct), nullptr, nullptr, 58, 5, 95},
+	{"key_display_sec", nullptr, nullptr, nullptr, FIELD(keys.sec), 1.7, 0.5, 10.0},
 	{"countdown_default_record", FIELD(countdownOnDefaultRecord), nullptr, nullptr, nullptr, 0, 0, 1},
 	{"countdown_sec", nullptr, FIELD(countdownSec), nullptr, nullptr, 3, 1, 10},
 	{"follow_edge_zone_pct", nullptr, FIELD(followEdgeZonePct), nullptr, nullptr, 0, 0,
@@ -433,12 +433,12 @@ void ZoominatorController::loadSettings()
 	focusSoftness = beamSoftnessForCone(focusCone, focusRadius);
 	camSourceName = getStr("cam_source");
 	manualZoomInSequence = getStr("manual_zoom_in_hotkey");
-	keyDisplayIgnoreQt.clear();
+	keys.ignoreQt.clear();
 	for (const QString &part : getStr("key_display_ignore").split(' ', Qt::SkipEmptyParts)) {
 		bool ok = false;
 		const int qk = part.toInt(&ok);
-		if (ok && qk > 0 && !keyDisplayIgnoreQt.contains(qk) && keyDisplayIgnoreQt.size() < kMaxIgnoredKeys)
-			keyDisplayIgnoreQt.append(qk);
+		if (ok && qk > 0 && !keys.ignoreQt.contains(qk) && keys.ignoreQt.size() < kMaxIgnoredKeys)
+			keys.ignoreQt.append(qk);
 	}
 	manualZoomOutSequence = getStr("manual_zoom_out_hotkey");
 	focusToggleSequence = getStr("focus_toggle_hotkey");
@@ -957,7 +957,7 @@ void ZoominatorController::saveSettings()
 	obs_data_set_string(data, "manual_zoom_in_hotkey", manualZoomInSequence.toUtf8().constData());
 	{
 		QStringList ign;
-		for (int qk : keyDisplayIgnoreQt)
+		for (int qk : keys.ignoreQt)
 			ign << QString::number(qk);
 		obs_data_set_string(data, "key_display_ignore", ign.join(' ').toUtf8().constData());
 	}

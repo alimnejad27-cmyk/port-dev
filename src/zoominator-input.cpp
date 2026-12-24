@@ -933,7 +933,7 @@ bool ZoominatorController::needsKeyboardHook() const
 {
 	return triggerType == "keyboard" || followToggleHkValid || manualZoomInBinding.valid ||
 	       manualZoomOutBinding.valid || focusToggleBinding.valid || focusOnBinding.valid ||
-	       focusOffBinding.valid || (triggerType == "auto" && autoOnTyping) || keyDisplayEnabled;
+	       focusOffBinding.valid || (triggerType == "auto" && autoOnTyping) || keys.enabled;
 }
 
 bool ZoominatorController::needsMouseHook() const
