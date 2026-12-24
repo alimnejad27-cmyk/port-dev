@@ -31,7 +31,7 @@ void ZoominatorController::enumerateTargetItemsInCurrentScene(std::vector<obs_sc
 			obs_source_t *src = obs_sceneitem_get_source(item);
 			if (!src)
 				return true;
-			if (src == ZoominatorController::instance().markerSource)
+			if (src == ZoominatorController::instance().mk.source)
 				return true;
 			const char *srcName = obs_source_get_name(src);
 			const char *srcId = obs_source_get_id(src);

@@ -60,25 +60,25 @@ void ZoominatorController::startCountdownRecording()
 {
 	if (shuttingDown)
 		return;
-	if (countdownTimer.isActive()) {
+	if (countdownRt.timer.isActive()) {
 		cancelCountdown();
 		return;
 	}
 	if (obs_frontend_recording_active())
 		return;
 
-	countdownLeft = std::clamp(countdownSec, 1, 10);
-	if (!countdownWidget)
-		countdownWidget = new ZoominatorCountdown();
-	countdownWidget->showNumber(countdownLeft);
-	countdownTimer.start();
+	countdownRt.left = std::clamp(countdown.sec, 1, 10);
+	if (!countdownRt.widget)
+		countdownRt.widget = new ZoominatorCountdown();
+	countdownRt.widget->showNumber(countdownRt.left);
+	countdownRt.timer.start();
 }
 
 void ZoominatorController::cancelCountdown()
 {
-	countdownTimer.stop();
-	if (countdownWidget)
-		countdownWidget->hide();
+	countdownRt.timer.stop();
+	if (countdownRt.widget)
+		countdownRt.widget->hide();
 }
 
 void ZoominatorController::onCountdownTick()
@@ -87,9 +87,9 @@ void ZoominatorController::onCountdownTick()
 		cancelCountdown();
 		return;
 	}
-	--countdownLeft;
-	if (countdownLeft > 0) {
-		countdownWidget->showNumber(countdownLeft);
+	--countdownRt.left;
+	if (countdownRt.left > 0) {
+		countdownRt.widget->showNumber(countdownRt.left);
 		return;
 	}
 	cancelCountdown();
@@ -109,7 +109,7 @@ public:
 
 	bool eventFilter(QObject *obj, QEvent *event) override
 	{
-		if (!ctl || !ctl->countdownOnDefaultRecord || obs_frontend_recording_active())
+		if (!ctl || !ctl->countdown.onDefaultRecord || obs_frontend_recording_active())
 			return false;
 		auto *button = qobject_cast<QAbstractButton *>(obj);
 		if (!button)
@@ -140,7 +140,7 @@ private:
  * button exists. */
 void ZoominatorController::installRecordButtonFilter()
 {
-	if (recordButtonFilterInstalled || shuttingDown)
+	if (countdownRt.recordButtonFilterInstalled || shuttingDown)
 		return;
 	auto *mainWin = static_cast<QWidget *>(obs_frontend_get_main_window());
 	if (!mainWin)
@@ -149,7 +149,7 @@ void ZoominatorController::installRecordButtonFilter()
 	if (!button)
 		return;
 	button->installEventFilter(new RecordButtonFilter(this, button));
-	recordButtonFilterInstalled = true;
+	countdownRt.recordButtonFilterInstalled = true;
 }
 
 static void countdown_hotkey_cb(void *data, obs_hotkey_id, obs_hotkey_t *, bool pressed)
@@ -189,8 +189,8 @@ void ZoominatorController::registerCountdownHotkey()
 void ZoominatorController::unregisterCountdownHotkey()
 {
 	cancelCountdown();
-	delete countdownWidget;
-	countdownWidget = nullptr;
+	delete countdownRt.widget;
+	countdownRt.widget = nullptr;
 	if (countdownHotkeyId == OBS_INVALID_HOTKEY_ID)
 		return;
 	obs_frontend_remove_save_callback(countdown_save_cb, this);

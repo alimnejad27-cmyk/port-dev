@@ -51,7 +51,8 @@ over several files so each can be read on its own.
 
 ## Adding a feature
 
-1. **Setting:** add the field in `zoominator-controller.hpp`, its default and
+1. **Setting:** add the field in `zoominator-controller.hpp` (inside the feature's `...Settings` struct, such as
+   `focus` or `cam`; runtime state goes in the matching `...Rt` struct), its default and
    load/save in `zoominator-settings.cpp` (a row in the `kScalarSettings` table for a plain switch or
    number; by hand in `loadSettings`/`saveSettings` if it needs special rules), the control in `zoominator-dialog.cpp`
    (apply and load sections), and text in `data/locale/en-US.ini` and `fa-IR.ini`.

@@ -335,8 +335,8 @@ ZoominatorController::ZoominatorController()
 	hudTimer.setInterval(100);
 	connect(&hudTimer, &QTimer::timeout, this, [this]() { refreshHud(); });
 	hudTimer.start();
-	countdownTimer.setInterval(1000);
-	connect(&countdownTimer, &QTimer::timeout, this, [this]() { onCountdownTick(); });
+	countdownRt.timer.setInterval(1000);
+	connect(&countdownRt.timer, &QTimer::timeout, this, [this]() { onCountdownTick(); });
 	frameTimer.setInterval(500);
 	connect(&frameTimer, &QTimer::timeout, this, [this]() {
 		refreshFrame();
@@ -349,7 +349,7 @@ ZoominatorController::ZoominatorController()
 
 ZoominatorController::~ZoominatorController()
 {
-	markerSource = nullptr;
+	mk.source = nullptr;
 }
 
 void ZoominatorController::initialize()
@@ -380,7 +380,7 @@ void ZoominatorController::initialize()
 		refreshIdleFocusTicking();
 	});
 	QTimer::singleShot(3000, this, [this]() { requestRecoveryRestore(); });
-	QTimer::singleShot(5000, this, [this]() { cleanup_legacy_marker_items_all_scenes(markerSource); });
+	QTimer::singleShot(5000, this, [this]() { cleanup_legacy_marker_items_all_scenes(mk.source); });
 }
 
 void ZoominatorController::shutdown()
@@ -414,13 +414,13 @@ void ZoominatorController::shutdown()
 	hideGuideInAllScenes();
 	hideCursorRingInAllScenes();
 	hideKeyDisplayInAllScenes();
-	if (camFilter) {
-		zoominator_camring::detach(camFilterTarget, camFilter);
-		camFilter = nullptr;
+	if (camRt.filter) {
+		zoominator_camring::detach(camRt.filterTarget, camRt.filter);
+		camRt.filter = nullptr;
 	}
-	if (camFilterTarget) {
-		obs_source_release(camFilterTarget);
-		camFilterTarget = nullptr;
+	if (camRt.filterTarget) {
+		obs_source_release(camRt.filterTarget);
+		camRt.filterTarget = nullptr;
 	}
 
 	obs_source_t *staleRef = nullptr;
@@ -449,7 +449,7 @@ void ZoominatorController::showDialog()
 
 void ZoominatorController::rebuildRuntimeHooks()
 {
-	camRingUnavailable = false;
+	camRt.ringUnavailable = false;
 	refreshFrame();
 	refreshCamRing();
 	ensureSoundSources();
@@ -509,7 +509,7 @@ void ZoominatorController::resetState()
 	zoomPressed = false;
 	zoomLatched = false;
 	zoomActive.store(false, std::memory_order_release);
-	camProgress = 0.0;
+	camRt.progress = 0.0;
 	tickingWanted.store(false, std::memory_order_release);
 	pendingFinish.store(false, std::memory_order_release);
 	animT = 0.0;
@@ -634,17 +634,17 @@ void ZoominatorController::onTick()
 	if (idleFocus || (!zoomTickWanted && (focusRt.shown || !idleBlurs.empty())))
 		updateIdleFocus(idleFocus);
 	if (!zoomTickWanted && !mk.clickHasPos) {
-		if (!idleFocus && !idleFollowX && !tilt3dEnabled && !wantsCursorRingIdle())
+		if (!idleFocus && !idleFollowX && !tilt.enabled && !wantsCursorRingIdle())
 			ensureTicking(false);
 		return;
 	}
-	if (!zoomTickWanted && !showMarkerWhenNotZoomed) {
+	if (!zoomTickWanted && !marker.showWhenNotZoomed) {
 		std::lock_guard<std::mutex> lock(inputMutex);
 		mk.clickHasPos = false;
 		mk.flashStartMs = 0;
 		mk.flashHoldUntilMs = 0;
 		mk.flashFadeOutEndMs = 0;
-		if (!idleFocus && !idleFollowX && !tilt3dEnabled && !wantsCursorRingIdle())
+		if (!idleFocus && !idleFollowX && !tilt.enabled && !wantsCursorRingIdle())
 			ensureTicking(false);
 		return;
 	}
@@ -658,7 +658,7 @@ void ZoominatorController::onTick()
 		obs_source_t *sceneSource = obs_frontend_get_current_scene();
 		if (obs_scene_t *scene = sceneSource ? obs_scene_from_source(sceneSource) : nullptr) {
 			const int opacity = currentMarkerOpacity(nowMs);
-			if (showCursorMarker && opacity > 0) {
+			if (marker.enabled && opacity > 0) {
 				double hx = mk.clickX, hy = mk.clickY;
 				applyTiltToIdlePoint(hx, hy);
 				updateMarkerPosition(scene, hx, hy, opacity);
@@ -673,7 +673,7 @@ void ZoominatorController::onTick()
 			mk.flashStartMs = 0;
 			mk.flashHoldUntilMs = 0;
 			mk.flashFadeOutEndMs = 0;
-			if (!idleFocus && !idleFollowX && !tilt3dEnabled && !wantsCursorRingIdle())
+			if (!idleFocus && !idleFollowX && !tilt.enabled && !wantsCursorRingIdle())
 				ensureTicking(false);
 		}
 		return;
@@ -734,7 +734,7 @@ void ZoominatorController::onTick()
 			if (debug)
 				blog(LOG_WARNING, "[Zoominator] No movable scene items in current scene.");
 			tickingWanted.store(false, std::memory_order_release);
-			if (!idleFollowX && !tilt3dEnabled)
+			if (!idleFollowX && !tilt.enabled)
 				ensureTicking(false);
 			resetState();
 			return;
@@ -789,10 +789,10 @@ void ZoominatorController::onTick()
 		{
 			/* At 1x (sideways follow) the ring obeys "also when not zoomed". */
 			const bool ringZoomed = zoomedView() || animT > 0.001;
-			zoominator_cursorfx::setCursor(cursorVisible && (cursorRingIdle || ringZoomed), cursorX,
+			zoominator_cursorfx::setCursor(cursorVisible && (cursorRing.idle || ringZoomed), cursorX,
 						       cursorY, std::max(1.0, cursorZ));
 		}
-		const bool keepIdle = showFocusWhenNotZoomed && wantsDim();
+		const bool keepIdle = focus.showWhenNotZoomed && wantsDim();
 		if (wantsDim() && focusVisible && (focusOpacity > 0 || keepIdle)) {
 			updateFocus(sc, focusX, focusY, keepIdle ? 255 : focusOpacity, false, focusOpacity);
 		} else if (keepIdle && !focusFresh) {
@@ -808,13 +808,13 @@ void ZoominatorController::onTick()
 		const bool zoomedNow = zoomedView() || animT > 0.001 ||
 				       (mk.flashStartedZoomed.load(std::memory_order_relaxed) &&
 					isMarkerFlashActive(QDateTime::currentMSecsSinceEpoch()));
-		if (showCursorMarker && markerVisible && (zoomedNow || showMarkerWhenNotZoomed)) {
+		if (marker.enabled && markerVisible && (zoomedNow || marker.showWhenNotZoomed)) {
 			const int opacity = currentMarkerOpacity(QDateTime::currentMSecsSinceEpoch());
 			if (opacity > 0)
 				updateMarkerPosition(sc, markerX, markerY, opacity);
 			else
 				hideMarkerInScene(sc);
-		} else if (showCursorMarker) {
+		} else if (marker.enabled) {
 			hideMarkerInScene(sc);
 		}
 	}
@@ -978,7 +978,7 @@ void ZoominatorController::refreshHud()
 	if (st.level < 1.0)
 		st.level = 1.0;
 
-	st.flags << qMakePair(QStringLiteral("FOCUS"), focusEnabled);
+	st.flags << qMakePair(QStringLiteral("FOCUS"), focus.enabled);
 	st.recording = obs_frontend_recording_active() ? (obs_frontend_recording_paused() ? 2 : 1) : 0;
 	{
 		qint64 ms = recAccumMs;

@@ -97,118 +97,118 @@ QString ZoominatorController::markerImagePath() const
 namespace {
 struct ScalarSetting {
 	const char *key;
-	bool ZoominatorController::*boolMember;
-	int ZoominatorController::*intMember;
-	uint32_t ZoominatorController::*uintMember;
-	double ZoominatorController::*dblMember;
+	bool *(*boolMember)(ZoominatorController &);
+	int *(*intMember)(ZoominatorController &);
+	uint32_t *(*uintMember)(ZoominatorController &);
+	double *(*dblMember)(ZoominatorController &);
 	double def;
 	double lo;
 	double hi;
 };
 
+/* A field of the controller, also one inside a feature struct. */
+#define FIELD(member) [](ZoominatorController &c) { return &c.member; }
+
 constexpr double kNoMin = (double)std::numeric_limits<int>::min();
 constexpr double kNoMax = (double)std::numeric_limits<int>::max();
 
 constexpr ScalarSetting kScalarSettings[] = {
-	{"show_status_hud", &ZoominatorController::showStatusHud, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"status_hud_corner", nullptr, &ZoominatorController::statusHudCorner, nullptr, nullptr, 1, 0, 3},
-	{"guide_enabled", &ZoominatorController::guideEnabled, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"guide_top_px", nullptr, &ZoominatorController::guideTopPx, nullptr, nullptr, 270, 0, 1500},
-	{"guide_bottom_px", nullptr, &ZoominatorController::guideBottomPx, nullptr, nullptr, 670, 0, 1500},
-	{"guide_left_px", nullptr, &ZoominatorController::guideLeftPx, nullptr, nullptr, 65, 0, 500},
-	{"guide_right_px", nullptr, &ZoominatorController::guideRightPx, nullptr, nullptr, 65, 0, 500},
-	{"cursor_ring_enabled", &ZoominatorController::cursorRingEnabled, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"cursor_ring_idle", &ZoominatorController::cursorRingIdle, nullptr, nullptr, nullptr, 1, 0, 1},
-	{"cursor_ring_size", nullptr, &ZoominatorController::cursorRingSize, nullptr, nullptr, 90, 20, 400},
-	{"cursor_ring_px", nullptr, &ZoominatorController::cursorRingPx, nullptr, nullptr, 6, 1, 40},
-	{"cursor_ring_color", nullptr, nullptr, &ZoominatorController::cursorRingColor, nullptr, 0xFFFFFFFF, 0, 0},
-	{"cursor_ring_rainbow", &ZoominatorController::cursorRingRainbow, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"cursor_ring_sec", nullptr, &ZoominatorController::cursorRingSec, nullptr, nullptr, 10, 2, 120},
-	{"key_display_enabled", &ZoominatorController::keyDisplayEnabled, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"key_display_all", &ZoominatorController::keyDisplayAll, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"key_display_size", nullptr, &ZoominatorController::keyDisplaySize, nullptr, nullptr, 64, 24, 160},
-	{"key_display_y_pct", nullptr, &ZoominatorController::keyDisplayYPct, nullptr, nullptr, 58, 5, 95},
-	{"key_display_sec", nullptr, nullptr, nullptr, &ZoominatorController::keyDisplaySec, 1.7, 0.5, 10.0},
-	{"countdown_default_record", &ZoominatorController::countdownOnDefaultRecord, nullptr, nullptr, nullptr, 0, 0,
-	 1},
-	{"countdown_sec", nullptr, &ZoominatorController::countdownSec, nullptr, nullptr, 3, 1, 10},
-	{"follow_edge_zone_pct", nullptr, &ZoominatorController::followEdgeZonePct, nullptr, nullptr, 0, 0,
+	{"show_status_hud", FIELD(showStatusHud), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"status_hud_corner", nullptr, FIELD(statusHudCorner), nullptr, nullptr, 1, 0, 3},
+	{"guide_enabled", FIELD(guide.enabled), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"guide_top_px", nullptr, FIELD(guide.topPx), nullptr, nullptr, 270, 0, 1500},
+	{"guide_bottom_px", nullptr, FIELD(guide.bottomPx), nullptr, nullptr, 670, 0, 1500},
+	{"guide_left_px", nullptr, FIELD(guide.leftPx), nullptr, nullptr, 65, 0, 500},
+	{"guide_right_px", nullptr, FIELD(guide.rightPx), nullptr, nullptr, 65, 0, 500},
+	{"cursor_ring_enabled", FIELD(cursorRing.enabled), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"cursor_ring_idle", FIELD(cursorRing.idle), nullptr, nullptr, nullptr, 1, 0, 1},
+	{"cursor_ring_size", nullptr, FIELD(cursorRing.size), nullptr, nullptr, 90, 20, 400},
+	{"cursor_ring_px", nullptr, FIELD(cursorRing.px), nullptr, nullptr, 6, 1, 40},
+	{"cursor_ring_color", nullptr, nullptr, FIELD(cursorRing.color), nullptr, 0xFFFFFFFF, 0, 0},
+	{"cursor_ring_rainbow", FIELD(cursorRing.rainbow), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"cursor_ring_sec", nullptr, FIELD(cursorRing.sec), nullptr, nullptr, 10, 2, 120},
+	{"key_display_enabled", FIELD(keys.enabled), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"key_display_all", FIELD(keys.all), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"key_display_size", nullptr, FIELD(keys.size), nullptr, nullptr, 64, 24, 160},
+	{"key_display_y_pct", nullptr, FIELD(keys.yPct), nullptr, nullptr, 58, 5, 95},
+	{"key_display_sec", nullptr, nullptr, nullptr, FIELD(keys.sec), 1.7, 0.5, 10.0},
+	{"countdown_default_record", FIELD(countdown.onDefaultRecord), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"countdown_sec", nullptr, FIELD(countdown.sec), nullptr, nullptr, 3, 1, 10},
+	{"follow_edge_zone_pct", nullptr, FIELD(followEdgeZonePct), nullptr, nullptr, 0, 0,
 	 ZoominatorController::kFollowEdgeZoneMaxPct},
-	{"rec_limit_sec", nullptr, &ZoominatorController::recLimitSec, nullptr, nullptr, 90, 0, 600},
-	{"show_cursor_marker", &ZoominatorController::showCursorMarker, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"show_marker_when_not_zoomed", &ZoominatorController::showMarkerWhenNotZoomed, nullptr, nullptr, nullptr, 0, 0,
-	 1},
-	{"marker_offset_x", nullptr, &ZoominatorController::markerOffsetX, nullptr, nullptr, 6, -100, 100},
-	{"marker_offset_y", nullptr, &ZoominatorController::markerOffsetY, nullptr, nullptr, 10, -100, 100},
-	{"marker_size", nullptr, &ZoominatorController::markerSize, nullptr, nullptr, 26, kNoMin, kNoMax},
-	{"marker_thickness", nullptr, &ZoominatorController::markerThickness, nullptr, nullptr, 4, kNoMin, kNoMax},
-	{"frame_enabled", &ZoominatorController::frameEnabled, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"frame_color", nullptr, nullptr, &ZoominatorController::frameColor, nullptr, 0xFF2ECC40, 0, 0},
-	{"frame_bg_color", nullptr, nullptr, &ZoominatorController::frameBgColor, nullptr, 0xFF000000, 0, 0},
-	{"frame_bg_color2", nullptr, nullptr, &ZoominatorController::frameBgColor2, nullptr, 0xFF0B3A52, 0, 0},
-	{"frame_bg_mode", nullptr, &ZoominatorController::frameBgMode, nullptr, nullptr, 0, 0, 2},
-	{"frame_bg_angle", nullptr, &ZoominatorController::frameBgAngle, nullptr, nullptr, 90, 0, 360},
-	{"frame_border_px", nullptr, &ZoominatorController::frameBorderPx, nullptr, nullptr, 4, 0, 80},
-	{"frame_radius_px", nullptr, &ZoominatorController::frameRadiusPx, nullptr, nullptr, 24, 0, 400},
-	{"frame_glow_px", nullptr, &ZoominatorController::frameGlowPx, nullptr, nullptr, 80, 0, 200},
-	{"frame_glow_pct", nullptr, &ZoominatorController::frameGlowPct, nullptr, nullptr, 70, 0, 100},
-	{"frame_bg_rainbow", &ZoominatorController::frameBgRainbow, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"frame_border_rainbow", &ZoominatorController::frameBorderRainbow, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"frame_rainbow_sec", nullptr, &ZoominatorController::frameRainbowSec, nullptr, nullptr, 10, 2, 120},
-	{"cam_ring_enabled", &ZoominatorController::camRingEnabled, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"cam_ring_color", nullptr, nullptr, &ZoominatorController::camRingColor, nullptr, 0xFF2EA8DC, 0, 0},
-	{"cam_ring_px", nullptr, &ZoominatorController::camRingPx, nullptr, nullptr, 6, 0, 60},
-	{"cam_glow_px", nullptr, &ZoominatorController::camGlowPx, nullptr, nullptr, 28, 0, 150},
-	{"cam_glow_pct", nullptr, &ZoominatorController::camGlowPct, nullptr, nullptr, 80, 0, 100},
-	{"cam_corner_pct", nullptr, &ZoominatorController::camCornerPct, nullptr, nullptr, 100, 0, 100},
-	{"cam_shadow", &ZoominatorController::camShadow, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"cam_shadow_color", nullptr, nullptr, &ZoominatorController::camShadowColor, nullptr, 0xFF000000, 0, 0},
-	{"cam_shadow_blur", nullptr, &ZoominatorController::camShadowBlur, nullptr, nullptr, 24, 0, 80},
-	{"cam_shadow_x", nullptr, &ZoominatorController::camShadowX, nullptr, nullptr, 0, -60, 60},
-	{"cam_shadow_y", nullptr, &ZoominatorController::camShadowY, nullptr, nullptr, 12, -60, 60},
-	{"cam_shadow_pct", nullptr, &ZoominatorController::camShadowPct, nullptr, nullptr, 50, 0, 100},
-	{"cam_rainbow", &ZoominatorController::camRainbow, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"cam_rainbow_sec", nullptr, &ZoominatorController::camRainbowSec, nullptr, nullptr, 10, 2, 120},
-	{"cam_layout_enabled", &ZoominatorController::camLayoutEnabled, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"cam_idle_x", nullptr, &ZoominatorController::camIdleX, nullptr, nullptr, 960, -20000, 20000},
-	{"cam_idle_y", nullptr, &ZoominatorController::camIdleY, nullptr, nullptr, 540, -20000, 20000},
-	{"cam_idle_size", nullptr, &ZoominatorController::camIdleSize, nullptr, nullptr, 300, 20, 8000},
-	{"cam_zoom_x", nullptr, &ZoominatorController::camZoomX, nullptr, nullptr, 960, -20000, 20000},
-	{"cam_zoom_y", nullptr, &ZoominatorController::camZoomY, nullptr, nullptr, 540, -20000, 20000},
-	{"cam_zoom_size", nullptr, &ZoominatorController::camZoomSize, nullptr, nullptr, 375, 20, 8000},
-	{"idle_follow_x", &ZoominatorController::idleFollowX, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"tilt3d_enabled", &ZoominatorController::tilt3dEnabled, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"tilt3d_max_x", nullptr, nullptr, nullptr, &ZoominatorController::tilt3dMaxX, 12.0, 0.0, 45.0},
-	{"tilt3d_max_y", nullptr, nullptr, nullptr, &ZoominatorController::tilt3dMaxY, 8.0, 0.0, 45.0},
-	{"tilt3d_perspective", nullptr, nullptr, nullptr, &ZoominatorController::tilt3dPerspective, 2.0, 0.8, 8.0},
-	{"tilt3d_invert", &ZoominatorController::tilt3dInvert, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"tilt3d_in_zoom", &ZoominatorController::tilt3dInZoom, nullptr, nullptr, nullptr, 1, 0, 1},
-	{"auto_on_click", &ZoominatorController::autoOnClick, nullptr, nullptr, nullptr, 1, 0, 1},
-	{"auto_on_typing", &ZoominatorController::autoOnTyping, nullptr, nullptr, nullptr, 1, 0, 1},
-	{"caret_follow", &ZoominatorController::caretFollow, nullptr, nullptr, nullptr, 1, 0, 1},
-	{"auto_hold_ms", nullptr, &ZoominatorController::autoHoldMs, nullptr, nullptr, 2500, 300, 60000},
-	{"auto_zoom_out_enabled", &ZoominatorController::autoZoomOutEnabled, nullptr, nullptr, nullptr, 1, 0, 1},
-	{"focus_enabled", &ZoominatorController::focusEnabled, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"show_focus_when_not_zoomed", &ZoominatorController::showFocusWhenNotZoomed, nullptr, nullptr, nullptr, 0, 0,
-	 1},
-	{"focus_dim_pct", nullptr, &ZoominatorController::focusDimPct, nullptr, nullptr, 55, 0, 100},
-	{"focus_blur_px", nullptr, &ZoominatorController::focusBlurPx, nullptr, nullptr, 16, 0, 60},
-	{"center_focus", &ZoominatorController::centerFocus, nullptr, nullptr, nullptr, 0, 0, 1},
-	{"portrait_cover", &ZoominatorController::portraitCover, nullptr, nullptr, nullptr, 1, 0, 1},
-	{"debug", &ZoominatorController::debug, nullptr, nullptr, nullptr, 0, 0, 1},
+	{"rec_limit_sec", nullptr, FIELD(recLimitSec), nullptr, nullptr, 90, 0, 600},
+	{"show_cursor_marker", FIELD(marker.enabled), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"show_marker_when_not_zoomed", FIELD(marker.showWhenNotZoomed), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"marker_offset_x", nullptr, FIELD(marker.offsetX), nullptr, nullptr, 6, -100, 100},
+	{"marker_offset_y", nullptr, FIELD(marker.offsetY), nullptr, nullptr, 10, -100, 100},
+	{"marker_size", nullptr, FIELD(marker.size), nullptr, nullptr, 26, kNoMin, kNoMax},
+	{"marker_thickness", nullptr, FIELD(marker.thickness), nullptr, nullptr, 4, kNoMin, kNoMax},
+	{"frame_enabled", FIELD(frame.enabled), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"frame_color", nullptr, nullptr, FIELD(frame.color), nullptr, 0xFF2ECC40, 0, 0},
+	{"frame_bg_color", nullptr, nullptr, FIELD(frame.bgColor), nullptr, 0xFF000000, 0, 0},
+	{"frame_bg_color2", nullptr, nullptr, FIELD(frame.bgColor2), nullptr, 0xFF0B3A52, 0, 0},
+	{"frame_bg_mode", nullptr, FIELD(frame.bgMode), nullptr, nullptr, 0, 0, 2},
+	{"frame_bg_angle", nullptr, FIELD(frame.bgAngle), nullptr, nullptr, 90, 0, 360},
+	{"frame_border_px", nullptr, FIELD(frame.borderPx), nullptr, nullptr, 4, 0, 80},
+	{"frame_radius_px", nullptr, FIELD(frame.radiusPx), nullptr, nullptr, 24, 0, 400},
+	{"frame_glow_px", nullptr, FIELD(frame.glowPx), nullptr, nullptr, 80, 0, 200},
+	{"frame_glow_pct", nullptr, FIELD(frame.glowPct), nullptr, nullptr, 70, 0, 100},
+	{"frame_bg_rainbow", FIELD(frame.bgRainbow), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"frame_border_rainbow", FIELD(frame.borderRainbow), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"frame_rainbow_sec", nullptr, FIELD(frame.rainbowSec), nullptr, nullptr, 10, 2, 120},
+	{"cam_ring_enabled", FIELD(cam.ringEnabled), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"cam_ring_color", nullptr, nullptr, FIELD(cam.ringColor), nullptr, 0xFF2EA8DC, 0, 0},
+	{"cam_ring_px", nullptr, FIELD(cam.ringPx), nullptr, nullptr, 6, 0, 60},
+	{"cam_glow_px", nullptr, FIELD(cam.glowPx), nullptr, nullptr, 28, 0, 150},
+	{"cam_glow_pct", nullptr, FIELD(cam.glowPct), nullptr, nullptr, 80, 0, 100},
+	{"cam_corner_pct", nullptr, FIELD(cam.cornerPct), nullptr, nullptr, 100, 0, 100},
+	{"cam_shadow", FIELD(cam.shadow), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"cam_shadow_color", nullptr, nullptr, FIELD(cam.shadowColor), nullptr, 0xFF000000, 0, 0},
+	{"cam_shadow_blur", nullptr, FIELD(cam.shadowBlur), nullptr, nullptr, 24, 0, 80},
+	{"cam_shadow_x", nullptr, FIELD(cam.shadowX), nullptr, nullptr, 0, -60, 60},
+	{"cam_shadow_y", nullptr, FIELD(cam.shadowY), nullptr, nullptr, 12, -60, 60},
+	{"cam_shadow_pct", nullptr, FIELD(cam.shadowPct), nullptr, nullptr, 50, 0, 100},
+	{"cam_rainbow", FIELD(cam.rainbow), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"cam_rainbow_sec", nullptr, FIELD(cam.rainbowSec), nullptr, nullptr, 10, 2, 120},
+	{"cam_layout_enabled", FIELD(cam.layoutEnabled), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"cam_idle_x", nullptr, FIELD(cam.idleX), nullptr, nullptr, 960, -20000, 20000},
+	{"cam_idle_y", nullptr, FIELD(cam.idleY), nullptr, nullptr, 540, -20000, 20000},
+	{"cam_idle_size", nullptr, FIELD(cam.idleSize), nullptr, nullptr, 300, 20, 8000},
+	{"cam_zoom_x", nullptr, FIELD(cam.zoomX), nullptr, nullptr, 960, -20000, 20000},
+	{"cam_zoom_y", nullptr, FIELD(cam.zoomY), nullptr, nullptr, 540, -20000, 20000},
+	{"cam_zoom_size", nullptr, FIELD(cam.zoomSize), nullptr, nullptr, 375, 20, 8000},
+	{"idle_follow_x", FIELD(idleFollowX), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"tilt3d_enabled", FIELD(tilt.enabled), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"tilt3d_max_x", nullptr, nullptr, nullptr, FIELD(tilt.maxX), 12.0, 0.0, 45.0},
+	{"tilt3d_max_y", nullptr, nullptr, nullptr, FIELD(tilt.maxY), 8.0, 0.0, 45.0},
+	{"tilt3d_perspective", nullptr, nullptr, nullptr, FIELD(tilt.perspective), 2.0, 0.8, 8.0},
+	{"tilt3d_invert", FIELD(tilt.invert), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"tilt3d_in_zoom", FIELD(tilt.inZoom), nullptr, nullptr, nullptr, 1, 0, 1},
+	{"auto_on_click", FIELD(autoOnClick), nullptr, nullptr, nullptr, 1, 0, 1},
+	{"auto_on_typing", FIELD(autoOnTyping), nullptr, nullptr, nullptr, 1, 0, 1},
+	{"caret_follow", FIELD(caretFollow), nullptr, nullptr, nullptr, 1, 0, 1},
+	{"auto_hold_ms", nullptr, FIELD(autoHoldMs), nullptr, nullptr, 2500, 300, 60000},
+	{"auto_zoom_out_enabled", FIELD(autoZoomOutEnabled), nullptr, nullptr, nullptr, 1, 0, 1},
+	{"focus_enabled", FIELD(focus.enabled), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"show_focus_when_not_zoomed", FIELD(focus.showWhenNotZoomed), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"focus_dim_pct", nullptr, FIELD(focus.dimPct), nullptr, nullptr, 55, 0, 100},
+	{"focus_blur_px", nullptr, FIELD(focus.blurPx), nullptr, nullptr, 16, 0, 60},
+	{"center_focus", FIELD(centerFocus), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"portrait_cover", FIELD(portraitCover), nullptr, nullptr, nullptr, 1, 0, 1},
+	{"debug", FIELD(debug), nullptr, nullptr, nullptr, 0, 0, 1},
 };
 
 void reset_scalar_settings(ZoominatorController &c)
 {
 	for (const ScalarSetting &d : kScalarSettings) {
 		if (d.boolMember)
-			c.*d.boolMember = d.def != 0;
+			*d.boolMember(c) = d.def != 0;
 		else if (d.intMember)
-			c.*d.intMember = (int)d.def;
+			*d.intMember(c) = (int)d.def;
 		else if (d.dblMember)
-			c.*d.dblMember = d.def;
+			*d.dblMember(c) = d.def;
 		else
-			c.*d.uintMember = (uint32_t)d.def;
+			*d.uintMember(c) = (uint32_t)d.def;
 	}
 }
 
@@ -218,27 +218,27 @@ void load_scalar_settings(ZoominatorController &c, obs_data_t *data)
 		if (!obs_data_has_user_value(data, d.key))
 			continue;
 		if (d.boolMember)
-			c.*d.boolMember = obs_data_get_bool(data, d.key);
+			*d.boolMember(c) = obs_data_get_bool(data, d.key);
 		else if (d.intMember)
-			c.*d.intMember = std::clamp((int)obs_data_get_int(data, d.key), (int)d.lo, (int)d.hi);
+			*d.intMember(c) = std::clamp((int)obs_data_get_int(data, d.key), (int)d.lo, (int)d.hi);
 		else if (d.dblMember)
-			c.*d.dblMember = clampd(obs_data_get_double(data, d.key), d.lo, d.hi);
+			*d.dblMember(c) = clampd(obs_data_get_double(data, d.key), d.lo, d.hi);
 		else
-			c.*d.uintMember = (uint32_t)obs_data_get_int(data, d.key);
+			*d.uintMember(c) = (uint32_t)obs_data_get_int(data, d.key);
 	}
 }
 
-void save_scalar_settings(const ZoominatorController &c, obs_data_t *data)
+void save_scalar_settings(ZoominatorController &c, obs_data_t *data)
 {
 	for (const ScalarSetting &d : kScalarSettings) {
 		if (d.boolMember)
-			obs_data_set_bool(data, d.key, c.*d.boolMember);
+			obs_data_set_bool(data, d.key, *d.boolMember(c));
 		else if (d.intMember)
-			obs_data_set_int(data, d.key, c.*d.intMember);
+			obs_data_set_int(data, d.key, *d.intMember(c));
 		else if (d.dblMember)
-			obs_data_set_double(data, d.key, c.*d.dblMember);
+			obs_data_set_double(data, d.key, *d.dblMember(c));
 		else
-			obs_data_set_int(data, d.key, (long long)(c.*d.uintMember));
+			obs_data_set_int(data, d.key, (long long)(*d.uintMember(c)));
 	}
 }
 } // namespace
@@ -278,26 +278,26 @@ void ZoominatorController::loadSettings()
 	animOutMs = 320;
 	zoomAnchor = ZoomAnchorMode::CursorFollow;
 	easing = ZoomEasing::Smooth;
-	focusRadius = 300;
-	focusIdleRadius = 300;
-	focusSoftness = 80;
-	focusCone = 50;
-	focusStyle = FocusStyle::Dim;
-	camSourceName.clear();
+	focus.radius = 300;
+	focus.idleRadius = 300;
+	focus.softness = 80;
+	focus.cone = 50;
+	focus.style = FocusStyle::Dim;
+	cam.sourceName.clear();
 	manualZoomInSequence.clear();
 	manualZoomOutSequence.clear();
 	focusToggleSequence.clear();
-	soundEnabled = false;
+	sound.enabled = false;
 	for (int i = 0; i < kSoundSlots; ++i) {
-		soundOn[i] = true;
-		soundFile[i].clear();
-		soundName[i].clear();
+		sound.on[i] = true;
+		sound.file[i].clear();
+		sound.name[i].clear();
 	}
-	soundVolume[0] = 80;
-	soundVolume[1] = 80;
-	soundVolume[2] = 60;
-	soundVolume[3] = 70;
-	soundTypingMode = QStringLiteral("tick");
+	sound.volume[0] = 80;
+	sound.volume[1] = 80;
+	sound.volume[2] = 60;
+	sound.volume[3] = 70;
+	sound.typingMode = QStringLiteral("tick");
 	focusOnSequence.clear();
 	focusOffSequence.clear();
 	followMouseRuntimeEnabled = true;
@@ -307,9 +307,9 @@ void ZoominatorController::loadSettings()
 	mouseIdleTimeoutMs = 0;
 
 	reset_scalar_settings(*this);
-	markerOnlyOnClick = true;
-	markerColor = 0xFFFF0000;
-	markerIdleSize = 26;
+	marker.onlyOnClick = true;
+	marker.color = 0xFFFF0000;
+	marker.idleSize = 26;
 
 	const QString p = configPath();
 	if (p.isEmpty())
@@ -412,33 +412,33 @@ void ZoominatorController::loadSettings()
 		easing = zoomEasingFromString(getStr("easing"));
 
 	if (obs_data_has_user_value(data, "focus_radius"))
-		focusRadius = (int)obs_data_get_int(data, "focus_radius");
-	focusIdleRadius = focusRadius;
+		focus.radius = (int)obs_data_get_int(data, "focus_radius");
+	focus.idleRadius = focus.radius;
 	if (obs_data_has_user_value(data, "focus_idle_radius"))
-		focusIdleRadius = (int)obs_data_get_int(data, "focus_idle_radius");
+		focus.idleRadius = (int)obs_data_get_int(data, "focus_idle_radius");
 	/* The beam is set by the light cone alone. Settings from before that carry their radius over to it. */
 	const bool hasRadius = obs_data_has_user_value(data, "focus_radius");
 	if (obs_data_has_user_value(data, "focus_beam")) {
-		focusCone = (int)obs_data_get_int(data, "focus_beam");
+		focus.cone = (int)obs_data_get_int(data, "focus_beam");
 		if (!hasRadius)
-			focusRadius = beamRadiusForCone(std::clamp(focusCone, 0, 100));
+			focus.radius = beamRadiusForCone(std::clamp(focus.cone, 0, 100));
 	} else {
-		focusCone = coneForBeamRadius(focusRadius);
+		focus.cone = coneForBeamRadius(focus.radius);
 	}
 	if (obs_data_has_user_value(data, "focus_style"))
-		focusStyle = focusStyleFromString(getStr("focus_style"));
-	focusRadius = std::clamp(focusRadius, 40, 2000);
-	focusIdleRadius = std::clamp(focusIdleRadius, 40, 2000);
-	focusCone = std::clamp(focusCone, 0, 100);
-	focusSoftness = beamSoftnessForCone(focusCone, focusRadius);
-	camSourceName = getStr("cam_source");
+		focus.style = focusStyleFromString(getStr("focus_style"));
+	focus.radius = std::clamp(focus.radius, 40, 2000);
+	focus.idleRadius = std::clamp(focus.idleRadius, 40, 2000);
+	focus.cone = std::clamp(focus.cone, 0, 100);
+	focus.softness = beamSoftnessForCone(focus.cone, focus.radius);
+	cam.sourceName = getStr("cam_source");
 	manualZoomInSequence = getStr("manual_zoom_in_hotkey");
-	keyDisplayIgnoreQt.clear();
+	keys.ignoreQt.clear();
 	for (const QString &part : getStr("key_display_ignore").split(' ', Qt::SkipEmptyParts)) {
 		bool ok = false;
 		const int qk = part.toInt(&ok);
-		if (ok && qk > 0 && !keyDisplayIgnoreQt.contains(qk) && keyDisplayIgnoreQt.size() < kMaxIgnoredKeys)
-			keyDisplayIgnoreQt.append(qk);
+		if (ok && qk > 0 && !keys.ignoreQt.contains(qk) && keys.ignoreQt.size() < kMaxIgnoredKeys)
+			keys.ignoreQt.append(qk);
 	}
 	manualZoomOutSequence = getStr("manual_zoom_out_hotkey");
 	focusToggleSequence = getStr("focus_toggle_hotkey");
@@ -452,18 +452,18 @@ void ZoominatorController::loadSettings()
 		static const char *volKeys[kSoundSlots] = {"sound_zoom_in_volume", "sound_zoom_out_volume",
 							   "sound_typing_volume", "sound_click_volume"};
 		if (obs_data_has_user_value(data, "sound_enabled"))
-			soundEnabled = obs_data_get_bool(data, "sound_enabled");
+			sound.enabled = obs_data_get_bool(data, "sound_enabled");
 		for (int i = 0; i < kSoundSlots; ++i) {
-			soundFile[i] = getStr(fileKeys[i]);
-			soundName[i] = getStr(nameKeys[i]);
-			soundOn[i] = obs_data_has_user_value(data, onKeys[i]) ? obs_data_get_bool(data, onKeys[i])
-									      : true;
+			sound.file[i] = getStr(fileKeys[i]);
+			sound.name[i] = getStr(nameKeys[i]);
+			sound.on[i] = obs_data_has_user_value(data, onKeys[i]) ? obs_data_get_bool(data, onKeys[i])
+									       : true;
 			if (obs_data_has_user_value(data, volKeys[i]))
-				soundVolume[i] = std::clamp((int)obs_data_get_int(data, volKeys[i]), 0, 100);
+				sound.volume[i] = std::clamp((int)obs_data_get_int(data, volKeys[i]), 0, 100);
 		}
-		soundTypingMode = getStr("sound_typing_mode");
-		if (soundTypingMode != "loop")
-			soundTypingMode = "tick";
+		sound.typingMode = getStr("sound_typing_mode");
+		if (sound.typingMode != "loop")
+			sound.typingMode = "tick";
 	}
 	focusOnSequence = getStr("focus_on_hotkey");
 	focusOffSequence = getStr("focus_off_hotkey");
@@ -495,14 +495,14 @@ void ZoominatorController::loadSettings()
 
 	// Continuous cursor tracking was inaccurate on captures whose aspect ratio
 	// differs from the OBS canvas. The marker is intentionally click-only.
-	markerOnlyOnClick = true;
+	marker.onlyOnClick = true;
 	if (obs_data_has_user_value(data, "marker_color"))
-		markerColor = (uint32_t)obs_data_get_int(data, "marker_color");
+		marker.color = (uint32_t)obs_data_get_int(data, "marker_color");
 	load_scalar_settings(*this, data); /* marker_size is read here, before the idle size falls back to it */
-	markerIdleSize = markerSize;
+	marker.idleSize = marker.size;
 	if (obs_data_has_user_value(data, "marker_idle_size"))
-		markerIdleSize = (int)obs_data_get_int(data, "marker_idle_size");
-	markerIdleSize = std::clamp(markerIdleSize, 6, 256);
+		marker.idleSize = (int)obs_data_get_int(data, "marker_idle_size");
+	marker.idleSize = std::clamp(marker.idleSize, 6, 256);
 
 	savedLayouts.clear();
 	if (obs_data_array_t *layArr = obs_data_get_array(data, "unzoomed_layouts")) {
@@ -949,38 +949,38 @@ void ZoominatorController::saveSettings()
 	obs_data_set_int(data, "anim_out_ms", animOutMs);
 	obs_data_set_string(data, "zoom_anchor", zoomAnchorModeToString(zoomAnchor).toUtf8().constData());
 	obs_data_set_string(data, "easing", zoomEasingToString(easing).toUtf8().constData());
-	obs_data_set_int(data, "focus_radius", focusRadius);
-	obs_data_set_int(data, "focus_idle_radius", focusIdleRadius);
-	obs_data_set_int(data, "focus_beam", focusCone);
-	obs_data_set_string(data, "focus_style", focusStyleToString(focusStyle).toUtf8().constData());
-	obs_data_set_string(data, "cam_source", camSourceName.toUtf8().constData());
+	obs_data_set_int(data, "focus_radius", focus.radius);
+	obs_data_set_int(data, "focus_idle_radius", focus.idleRadius);
+	obs_data_set_int(data, "focus_beam", focus.cone);
+	obs_data_set_string(data, "focus_style", focusStyleToString(focus.style).toUtf8().constData());
+	obs_data_set_string(data, "cam_source", cam.sourceName.toUtf8().constData());
 	obs_data_set_string(data, "manual_zoom_in_hotkey", manualZoomInSequence.toUtf8().constData());
 	{
 		QStringList ign;
-		for (int qk : keyDisplayIgnoreQt)
+		for (int qk : keys.ignoreQt)
 			ign << QString::number(qk);
 		obs_data_set_string(data, "key_display_ignore", ign.join(' ').toUtf8().constData());
 	}
 	obs_data_set_string(data, "manual_zoom_out_hotkey", manualZoomOutSequence.toUtf8().constData());
 	obs_data_set_string(data, "focus_toggle_hotkey", focusToggleSequence.toUtf8().constData());
-	obs_data_set_bool(data, "sound_enabled", soundEnabled);
-	obs_data_set_string(data, "sound_zoom_in_file", soundFile[0].toUtf8().constData());
-	obs_data_set_string(data, "sound_zoom_out_file", soundFile[1].toUtf8().constData());
-	obs_data_set_string(data, "sound_typing_file", soundFile[2].toUtf8().constData());
-	obs_data_set_string(data, "sound_zoom_in_name", soundName[0].toUtf8().constData());
-	obs_data_set_string(data, "sound_zoom_out_name", soundName[1].toUtf8().constData());
-	obs_data_set_string(data, "sound_typing_name", soundName[2].toUtf8().constData());
-	obs_data_set_string(data, "sound_click_file", soundFile[3].toUtf8().constData());
-	obs_data_set_string(data, "sound_click_name", soundName[3].toUtf8().constData());
-	obs_data_set_bool(data, "sound_click_on", soundOn[3]);
-	obs_data_set_int(data, "sound_click_volume", soundVolume[3]);
-	obs_data_set_bool(data, "sound_zoom_in_on", soundOn[0]);
-	obs_data_set_bool(data, "sound_zoom_out_on", soundOn[1]);
-	obs_data_set_bool(data, "sound_typing_on", soundOn[2]);
-	obs_data_set_int(data, "sound_zoom_in_volume", soundVolume[0]);
-	obs_data_set_int(data, "sound_zoom_out_volume", soundVolume[1]);
-	obs_data_set_int(data, "sound_typing_volume", soundVolume[2]);
-	obs_data_set_string(data, "sound_typing_mode", soundTypingMode.toUtf8().constData());
+	obs_data_set_bool(data, "sound_enabled", sound.enabled);
+	obs_data_set_string(data, "sound_zoom_in_file", sound.file[0].toUtf8().constData());
+	obs_data_set_string(data, "sound_zoom_out_file", sound.file[1].toUtf8().constData());
+	obs_data_set_string(data, "sound_typing_file", sound.file[2].toUtf8().constData());
+	obs_data_set_string(data, "sound_zoom_in_name", sound.name[0].toUtf8().constData());
+	obs_data_set_string(data, "sound_zoom_out_name", sound.name[1].toUtf8().constData());
+	obs_data_set_string(data, "sound_typing_name", sound.name[2].toUtf8().constData());
+	obs_data_set_string(data, "sound_click_file", sound.file[3].toUtf8().constData());
+	obs_data_set_string(data, "sound_click_name", sound.name[3].toUtf8().constData());
+	obs_data_set_bool(data, "sound_click_on", sound.on[3]);
+	obs_data_set_int(data, "sound_click_volume", sound.volume[3]);
+	obs_data_set_bool(data, "sound_zoom_in_on", sound.on[0]);
+	obs_data_set_bool(data, "sound_zoom_out_on", sound.on[1]);
+	obs_data_set_bool(data, "sound_typing_on", sound.on[2]);
+	obs_data_set_int(data, "sound_zoom_in_volume", sound.volume[0]);
+	obs_data_set_int(data, "sound_zoom_out_volume", sound.volume[1]);
+	obs_data_set_int(data, "sound_typing_volume", sound.volume[2]);
+	obs_data_set_string(data, "sound_typing_mode", sound.typingMode.toUtf8().constData());
 	obs_data_set_string(data, "focus_on_hotkey", focusOnSequence.toUtf8().constData());
 	obs_data_set_string(data, "focus_off_hotkey", focusOffSequence.toUtf8().constData());
 	/* Kept so a downgrade to an older build still finds a setting it understands. */
@@ -993,8 +993,8 @@ void ZoominatorController::saveSettings()
 	obs_data_set_int(data, "mouse_idle_timeout_ms", mouseIdleTimeoutMs);
 	save_scalar_settings(*this, data);
 	obs_data_set_bool(data, "marker_only_on_click", true);
-	obs_data_set_int(data, "marker_color", (long long)markerColor);
-	obs_data_set_int(data, "marker_idle_size", markerIdleSize);
+	obs_data_set_int(data, "marker_color", (long long)marker.color);
+	obs_data_set_int(data, "marker_idle_size", marker.idleSize);
 	obs_data_set_bool(data, "recovery_active", recoveryActive);
 	saveRecoveryMap(data);
 

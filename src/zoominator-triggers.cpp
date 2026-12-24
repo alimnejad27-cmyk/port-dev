@@ -157,19 +157,19 @@ void ZoominatorController::manualZoomOut()
  * Apply (or restarting OBS) goes back to the checkbox in the Focus section. */
 void ZoominatorController::toggleFocusRuntime()
 {
-	setFocusRuntime(!focusEnabled);
+	setFocusRuntime(!focus.enabled);
 }
 
 void ZoominatorController::setFocusRuntime(bool on)
 {
 	if (shuttingDown)
 		return;
-	focusEnabled = on;
-	if (!focusEnabled)
+	focus.enabled = on;
+	if (!focus.enabled)
 		hideFocusInAllScenes();
 	refreshIdleFocusTicking();
 	if (debug)
-		blog(LOG_INFO, "[Zoominator] Focus %s", focusEnabled ? "ON" : "OFF");
+		blog(LOG_INFO, "[Zoominator] Focus %s", focus.enabled ? "ON" : "OFF");
 }
 
 void ZoominatorController::checkAutoIdle()

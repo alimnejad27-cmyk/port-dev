@@ -11,17 +11,17 @@ void ZoominatorController::refreshGuide()
 
 	const bool outputActive = obs_frontend_recording_active() || obs_frontend_streaming_active() ||
 				  obs_frontend_virtualcam_active();
-	if (!guideEnabled || outputActive) {
-		if (guideShown)
+	if (!guide.enabled || outputActive) {
+		if (guideRt.shown)
 			hideGuideInAllScenes();
 		return;
 	}
 
 	zoominator_guide::Style st;
-	st.topPx = std::clamp(guideTopPx, 0, 1500);
-	st.bottomPx = std::clamp(guideBottomPx, 0, 1500);
-	st.leftPx = std::clamp(guideLeftPx, 0, 500);
-	st.rightPx = std::clamp(guideRightPx, 0, 500);
+	st.topPx = std::clamp(guide.topPx, 0, 1500);
+	st.bottomPx = std::clamp(guide.bottomPx, 0, 1500);
+	st.leftPx = std::clamp(guide.leftPx, 0, 500);
+	st.rightPx = std::clamp(guide.rightPx, 0, 500);
 	zoominator_guide::setStyle(st);
 
 	obs_source_t *sceneSource = obs_frontend_get_current_scene();
@@ -36,16 +36,16 @@ void ZoominatorController::refreshGuide()
 		~Guard() { obs_source_release(s); }
 	} guard{sceneSource};
 
-	if (!guideSource) {
-		guideSource = zoominator_guide::create();
-		if (!guideSource)
+	if (!guideRt.source) {
+		guideRt.source = zoominator_guide::create();
+		if (!guideRt.source)
 			return;
 	}
 
-	obs_sceneitem_t *item = find_scene_item_for_source(scene, guideSource);
+	obs_sceneitem_t *item = find_scene_item_for_source(scene, guideRt.source);
 	bool fresh = false;
 	if (!item) {
-		item = obs_scene_add(scene, guideSource);
+		item = obs_scene_add(scene, guideRt.source);
 		if (!item)
 			return;
 		obs_sceneitem_set_alignment(item, OBS_ALIGN_LEFT | OBS_ALIGN_TOP);
@@ -75,13 +75,13 @@ void ZoominatorController::refreshGuide()
 
 	if (!obs_sceneitem_visible(item))
 		obs_sceneitem_set_visible(item, true);
-	guideShown = true;
+	guideRt.shown = true;
 }
 
 void ZoominatorController::hideGuideInAllScenes()
 {
-	guideShown = false;
-	if (!guideSource)
+	guideRt.shown = false;
+	if (!guideRt.source)
 		return;
 
 	obs_frontend_source_list scenes{};
@@ -91,7 +91,7 @@ void ZoominatorController::hideGuideInAllScenes()
 		obs_scene_t *scene = sceneSource ? obs_scene_from_source(sceneSource) : nullptr;
 		if (!scene)
 			continue;
-		if (obs_sceneitem_t *item = find_scene_item_for_source(scene, guideSource)) {
+		if (obs_sceneitem_t *item = find_scene_item_for_source(scene, guideRt.source)) {
 			if (obs_sceneitem_visible(item))
 				obs_sceneitem_set_visible(item, false);
 		}

@@ -257,13 +257,13 @@ void ZoominatorController::handleKeyForDisplay(int vk)
 	const bool win = (GetAsyncKeyState(VK_LWIN) & 0x8000) || (GetAsyncKeyState(VK_RWIN) & 0x8000);
 	const bool shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
 	const bool shortcut = ctrl || alt || win;
-	const int ignored = keyIgnoreCount.load();
+	const int ignored = keys.ignoreCount.load();
 	const int heldMods = (ctrl ? 1 : 0) | (alt ? 2 : 0) | (shift ? 4 : 0) | (win ? 8 : 0);
 	for (int i = 0; i < ignored; ++i) {
-		if (keyIgnoreVk[i].load() == vk && keyIgnoreMods[i].load() == heldMods)
+		if (keys.ignoreVk[i].load() == vk && keys.ignoreMods[i].load() == heldMods)
 			return;
 	}
-	if (!shortcut && !keyDisplayAll)
+	if (!shortcut && !keys.all)
 		return;
 	const QString name = key_display_name(vk);
 	if (name.isEmpty())
@@ -295,7 +295,7 @@ LRESULT CALLBACK ZoominatorController::kb_hook_proc(int nCode, WPARAM wParam, LP
 
 		const int vk = (int)k->vkCode;
 
-		if (down && g_ctl->keyDisplayEnabled)
+		if (down && g_ctl->keys.enabled)
 			g_ctl->handleKeyForDisplay(vk);
 
 		if (g_ctl->followToggleHkValid && down && g_ctl->followToggleHotkeyVk != 0 &&
@@ -933,12 +933,12 @@ bool ZoominatorController::needsKeyboardHook() const
 {
 	return triggerType == "keyboard" || followToggleHkValid || manualZoomInBinding.valid ||
 	       manualZoomOutBinding.valid || focusToggleBinding.valid || focusOnBinding.valid ||
-	       focusOffBinding.valid || (triggerType == "auto" && autoOnTyping) || keyDisplayEnabled;
+	       focusOffBinding.valid || (triggerType == "auto" && autoOnTyping) || keys.enabled;
 }
 
 bool ZoominatorController::needsMouseHook() const
 {
-	return triggerType == "mouse" || showCursorMarker || wheelZoomEnabled || (triggerType == "auto" && autoOnClick);
+	return triggerType == "mouse" || marker.enabled || wheelZoomEnabled || (triggerType == "auto" && autoOnClick);
 }
 
 void ZoominatorController::installHooks()

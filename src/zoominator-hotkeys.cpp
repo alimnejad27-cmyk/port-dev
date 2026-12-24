@@ -287,7 +287,7 @@ void ZoominatorController::rebuildTriggersFromSettings()
 	autoSuspended = false;
 	{
 		int n = 0;
-		for (int qk : keyDisplayIgnoreQt) {
+		for (int qk : keys.ignoreQt) {
 			const int vk = qtKeyToVk(qk & ~int(Qt::KeyboardModifierMask));
 			if (vk != 0 && n < kMaxIgnoredKeys) {
 				int mods = 0;
@@ -299,11 +299,11 @@ void ZoominatorController::rebuildTriggersFromSettings()
 					mods |= 4;
 				if (qk & Qt::MetaModifier)
 					mods |= 8;
-				keyIgnoreMods[n].store(mods);
-				keyIgnoreVk[n++].store(vk);
+				keys.ignoreMods[n].store(mods);
+				keys.ignoreVk[n++].store(vk);
 			}
 		}
-		keyIgnoreCount.store(n);
+		keys.ignoreCount.store(n);
 	}
 	manualZoomInBinding = makeHotkeyBinding(manualZoomInSequence);
 	manualZoomOutBinding = makeHotkeyBinding(manualZoomOutSequence);

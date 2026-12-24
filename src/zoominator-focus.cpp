@@ -30,7 +30,7 @@ double ZoominatorController::focusImagePad() const
 {
 	/* Large enough for both the zoomed radius and the not-zoomed radius (the
 	 * image is only ever scaled, see focusIdleScale). */
-	const double r = (double)std::max(coneRadius(focusRadius), coneRadius(focusIdleRadius));
+	const double r = (double)std::max(coneRadius(focus.radius), coneRadius(focus.idleRadius));
 	/* The beam has a long tail: it is practically gone at about 2.6x its half-brightness radius. */
 	return std::min(2.6 * r + 4.0, 3000.0);
 }
@@ -77,12 +77,12 @@ int ZoominatorController::coneRadius(int radius) const
 
 int ZoominatorController::coneSoftness() const
 {
-	return std::clamp(focusSoftness, 0, 840);
+	return std::clamp(focus.softness, 0, 840);
 }
 
 double ZoominatorController::focusIdleScale() const
 {
-	return (double)coneRadius(focusIdleRadius) / (double)coneRadius(focusRadius);
+	return (double)coneRadius(focus.idleRadius) / (double)coneRadius(focus.radius);
 }
 
 void ZoominatorController::rebuildFocusImage(int canvasW, int canvasH)
@@ -103,9 +103,9 @@ void ZoominatorController::rebuildFocusImage(int canvasW, int canvasH)
 	const double minScale = std::min(1.0, focusIdleScale());
 	const int w = std::max(8, (int)std::ceil((2.0 * canvasW + 2.0 * pad) / minScale / kFocusImageScale) + 2);
 	const int h = std::max(8, (int)std::ceil((2.0 * canvasH + 2.0 * pad) / minScale / kFocusImageScale) + 2);
-	const double radius = (double)coneRadius(focusRadius) / kFocusImageScale;
+	const double radius = (double)coneRadius(focus.radius) / kFocusImageScale;
 	const double soft = (double)coneSoftness() / kFocusImageScale;
-	const double dimAlpha = (double)std::clamp(focusDimPct, 0, 100) / 100.0 * 255.0;
+	const double dimAlpha = (double)std::clamp(focus.dimPct, 0, 100) / 100.0 * 255.0;
 	const double expo = beamExponent(radius, soft);
 	const double cx = (double)w * 0.5;
 	const double cy = (double)h * 0.5;
@@ -207,10 +207,10 @@ void ZoominatorController::updateFocusAppearance()
 	};
 	mix((uint64_t)cw);
 	mix((uint64_t)ch);
-	mix((uint64_t)coneRadius(focusRadius));
-	mix((uint64_t)coneRadius(focusIdleRadius));
+	mix((uint64_t)coneRadius(focus.radius));
+	mix((uint64_t)coneRadius(focus.idleRadius));
 	mix((uint64_t)coneSoftness());
-	mix((uint64_t)std::clamp(focusDimPct, 0, 100));
+	mix((uint64_t)std::clamp(focus.dimPct, 0, 100));
 
 	if (!focusRt.source) {
 		ensureFocusSource();
@@ -296,8 +296,8 @@ void ZoominatorController::placeFocusBelowOverlays(obs_scene_t *scene, obs_scene
 	/* The frame item sits directly above the zoomed items. The dim must go above
 	 * it, otherwise the frame background is left bright until the next frame
 	 * refresh moves it back under the dim (a visible half-second glitch). */
-	if (frameSource) {
-		if (obs_sceneitem_t *frameItem = find_scene_item_for_source(scene, frameSource)) {
+	if (frameRt.source) {
+		if (obs_sceneitem_t *frameItem = find_scene_item_for_source(scene, frameRt.source)) {
 			if (frameItem != item && obs_sceneitem_visible(frameItem))
 				topIndex = std::max(topIndex, (int)obs_sceneitem_get_order_position(frameItem));
 		}
@@ -323,7 +323,7 @@ void ZoominatorController::publishDimSheet()
 void ZoominatorController::updateFocus(obs_scene_t *scene, double x, double y, int opacity255, bool idle,
 				       int progress255)
 {
-	if (!focusEnabled || !scene)
+	if (!focus.enabled || !scene)
 		return;
 
 	if (std::clamp(opacity255, 0, 255) <= 0) {
@@ -362,7 +362,7 @@ void ZoominatorController::updateFocus(obs_scene_t *scene, double x, double y, i
 		double k = 1.0;
 		if (idle)
 			k = idleS;
-		else if (showFocusWhenNotZoomed)
+		else if (focus.showWhenNotZoomed)
 			k = idleS + (1.0 - idleS) *
 					    (double)std::clamp(progress255 >= 0 ? progress255 : opacity255, 0, 255) /
 					    255.0;
@@ -370,7 +370,7 @@ void ZoominatorController::updateFocus(obs_scene_t *scene, double x, double y, i
 		sc.x = sc.y = (float)(kFocusImageScale * k);
 		obs_sceneitem_set_scale(item, &sc);
 		zoominator_dimmask::setItem(pos.x, pos.y, sc.x);
-		zoominator_dimmask::setRadius(frameEnabled ? (float)std::clamp(frameRadiusPx, 0, 400) : 0.0f);
+		zoominator_dimmask::setRadius(frame.enabled ? (float)std::clamp(frame.radiusPx, 0, 400) : 0.0f);
 		if (!zoomActive.load(std::memory_order_acquire))
 			publishDimSheet();
 	}
@@ -452,9 +452,9 @@ void ZoominatorController::updateIdleBlur(bool on, bool cursorOk, float sx, floa
 		const float cxSrc = (sx - o.effectivePos.x) / osx + (float)o.crop.left;
 		const float cySrc = (sy - o.effectivePos.y) / osy + (float)o.crop.top;
 		const float shown = std::max(0.0001f, (osx + osy) * 0.5f);
-		const float blurSrc = std::min(12.0f, (float)focusBlurPx / shown);
+		const float blurSrc = std::min(12.0f, (float)focus.blurPx / shown);
 		const double idleS = focusIdleScale();
-		zoominator_blur::setParams(b.filter, cxSrc, cySrc, (float)coneRadius(focusIdleRadius) / shown,
+		zoominator_blur::setParams(b.filter, cxSrc, cySrc, (float)coneRadius(focus.idleRadius) / shown,
 					   (float)(coneSoftness() * idleS) / shown, blurSrc, 1.0f);
 	}
 }
@@ -490,7 +490,7 @@ void ZoominatorController::updateIdleFocus(bool on)
 
 void ZoominatorController::refreshIdleFocusTicking()
 {
-	if (wantsIdleFocus() || idleFollowX || tilt3dEnabled || wantsCursorRingIdle())
+	if (wantsIdleFocus() || idleFollowX || tilt.enabled || wantsCursorRingIdle())
 		ensureTicking(true);
 }
 
@@ -538,7 +538,7 @@ void ZoominatorController::attachBlurFilters()
 		state.blurTarget = obs_source_get_ref(src);
 		state.blurFilter = filter;
 		++attached;
-		if (showFocusWhenNotZoomed) {
+		if (focus.showWhenNotZoomed) {
 			/* Start from the not-zoomed look so the blur does not drop out until the
 			 * first zoom frame arrives. */
 			int cx = 0, cy = 0;
@@ -552,9 +552,9 @@ void ZoominatorController::attachBlurFilters()
 				const float cySrc = (sy - state.orig.effectivePos.y) / osy + (float)state.orig.crop.top;
 				const float shown = std::max(0.0001f, (osx + osy) * 0.5f);
 				zoominator_blur::setParams(filter, cxSrc, cySrc,
-							   (float)coneRadius(focusIdleRadius) / shown,
+							   (float)coneRadius(focus.idleRadius) / shown,
 							   (float)(coneSoftness() * focusIdleScale()) / shown,
-							   std::min(12.0f, (float)focusBlurPx / shown), 1.0f);
+							   std::min(12.0f, (float)focus.blurPx / shown), 1.0f);
 			}
 		}
 	}

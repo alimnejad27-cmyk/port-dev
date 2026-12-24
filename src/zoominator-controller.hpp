@@ -164,12 +164,14 @@ public:
 	/* Not zoomed: pan the capture sideways so it follows the mouse in x. */
 	bool idleFollowX = false;
 	/* 3D camera: the captured screen leans towards the mouse. */
-	bool tilt3dEnabled = false;
-	double tilt3dMaxX = 12.0;       /* degrees of turn when the mouse is at the left / right edge */
-	double tilt3dMaxY = 8.0;        /* degrees of turn when the mouse is at the top / bottom edge */
-	double tilt3dPerspective = 2.0; /* camera distance in multiples of the screen's longer side */
-	bool tilt3dInvert = false;
-	bool tilt3dInZoom = true; /* keep the turn while zoomed (fades only near the screen's edges) */
+	struct TiltSettings {
+		bool enabled = false;
+		double maxX = 12.0;       /* degrees of turn when the mouse is at the left / right edge */
+		double maxY = 8.0;        /* degrees of turn when the mouse is at the top / bottom edge */
+		double perspective = 2.0; /* camera distance in multiples of the screen's longer side */
+		bool invert = false;
+		bool inZoom = true; /* keep the turn while zoomed (fades only near the screen's edges) */
+	} tilt;
 	QString wheelZoomModifier = QStringLiteral("alt");
 	int animInMs = 180;
 	int animOutMs = 320;
@@ -185,78 +187,85 @@ public:
 	bool autoZoomOutEnabled = true;
 	/* While typing in auto mode, follow the text caret instead of the mouse (Windows). */
 	bool caretFollow = true;
-	/* Frame: fills everything outside the captured area with a colour and draws a
-	 * glowing border around it. The zoom happens inside the frame. */
-	bool frameEnabled = false;
-	uint32_t frameColor = 0xFF2ECC40;
-	uint32_t frameBgColor = 0xFF000000;
-	uint32_t frameBgColor2 = 0xFF0B3A52;
-	int frameBgMode = 0; /* 0 solid, 1 linear gradient, 2 radial gradient */
-	int frameBgAngle = 90;
 
-	/* Webcam ring: turns the chosen source (a phone camera, a webcam) into a circle
-	 * with a ring and glow, and scales it with the zoom. */
-	bool camRingEnabled = false;
-	QString camSourceName;
-	uint32_t camRingColor = 0xFF2EA8DC;
-	int camRingPx = 6;
-	int camGlowPx = 28;
-	int camGlowPct = 80;
-	int camCornerPct = 100; /* webcam corner roundness: 100 = circle, 0 = square */
-	bool camShadow = false; /* drop shadow behind the webcam shape */
-	uint32_t camShadowColor = 0xFF000000;
-	int camShadowBlur = 24;
-	int camShadowX = 0;
-	int camShadowY = 12;
-	int camShadowPct = 50;
-	bool camRainbow = false; /* ring and glow cycle round the colour wheel */
-	int camRainbowSec = 10;  /* seconds for one full turn */
-	/* Webcam placed by numbers: centre and outer diameter in canvas pixels, for
-	 * the resting view and for full zoom. */
-	bool camLayoutEnabled = false;
-	int camIdleX = 960;
-	int camIdleY = 540;
-	int camIdleSize = 300;
-	int camZoomX = 960;
-	int camZoomY = 540;
-	int camZoomSize = 375;
-	int frameBorderPx = 4;
-	int frameRadiusPx = 24;
-	int frameGlowPx = 80;
-	int frameGlowPct = 70;
-	bool frameBgRainbow = false;     /* background colours cycle round the colour wheel */
-	bool frameBorderRainbow = false; /* border and glow colour cycle round the colour wheel */
-	int frameRainbowSec = 10;        /* seconds for one full turn */
-	/* Focus: dims everything except a soft spotlight around the cursor while zoomed. */
-	bool focusEnabled = false;
-	bool showFocusWhenNotZoomed = false;
-	int focusDimPct = 55;
-	int focusRadius = 300;
-	int focusIdleRadius = 300;
-	int focusSoftness = 80;
-	int focusCone = 50; /* "light cone" 0..100: small = tight flashlight, large = wide gentle light */
-	/* Size = focusRadius; shape = light cone; focusSoftness is derived from both. beamRadiusForCone only migrates
+	/* Webcam ring: turns the chosen source (a phone camera, a webcam) into a circle with a ring and glow, and
+	 * scales it with the zoom. */
+	struct CamSettings {
+		bool ringEnabled = false;
+		QString sourceName;
+		uint32_t ringColor = 0xFF2EA8DC;
+		int ringPx = 6;
+		int glowPx = 28;
+		int glowPct = 80;
+		int cornerPct = 100; /* corner roundness: 100 = circle, 0 = square */
+		bool shadow = false; /* drop shadow behind the webcam shape */
+		uint32_t shadowColor = 0xFF000000;
+		int shadowBlur = 24;
+		int shadowX = 0;
+		int shadowY = 12;
+		int shadowPct = 50;
+		bool rainbow = false; /* ring and glow cycle round the colour wheel */
+		int rainbowSec = 10;  /* seconds for one full turn */
+		/* Webcam placed by numbers: centre and outer diameter in canvas pixels, for the resting view and for full
+		 * zoom. */
+		bool layoutEnabled = false;
+		int idleX = 960;
+		int idleY = 540;
+		int idleSize = 300;
+		int zoomX = 960;
+		int zoomY = 540;
+		int zoomSize = 375;
+	} cam;
+	/* Frame: fills everything outside the captured area with a colour and draws a glowing border around it. The
+	 * zoom happens inside the frame. */
+	struct FrameSettings {
+		bool enabled = false;
+		uint32_t color = 0xFF2ECC40;
+		uint32_t bgColor = 0xFF000000;
+		uint32_t bgColor2 = 0xFF0B3A52;
+		int bgMode = 0; /* 0 solid, 1 linear gradient, 2 radial gradient */
+		int bgAngle = 90;
+		int borderPx = 4;
+		int radiusPx = 24;
+		int glowPx = 80;
+		int glowPct = 70;
+		bool bgRainbow = false;     /* background colours cycle round the colour wheel */
+		bool borderRainbow = false; /* border and glow colour cycle round the colour wheel */
+		int rainbowSec = 10;        /* seconds for one full turn */
+	} frame;
+	/* Size = focus.radius; shape = light cone; focus.softness is derived from both. beamRadiusForCone only migrates
 	 * settings saved by the cone-only version (no radius stored). */
 	static int beamRadiusForCone(int cone);
 	static int beamSoftnessForCone(int cone, int radius);
 	static int coneForBeamRadius(int radius); /* inverse, to carry old radius settings over */
-	FocusStyle focusStyle = FocusStyle::Dim;
-	/* Blur radius in canvas pixels for the Blur styles. */
-	int focusBlurPx = 16;
+	/* Dims everything except a soft spotlight around the cursor while zoomed. */
+	struct FocusSettings {
+		bool enabled = false;
+		bool showWhenNotZoomed = false;
+		int dimPct = 55;
+		int radius = 300;
+		int idleRadius = 300;
+		int softness = 80;
+		int cone = 50; /* "light cone" 0..100: small = tight flashlight, large = wide gentle light */
+		FocusStyle style = FocusStyle::Dim;
+		int blurPx = 16; /* blur radius in canvas pixels for the Blur styles */
+	} focus;
 	/* Automatic mode only: zoom in (and stay zoomed) / zoom out on demand. */
 	QString manualZoomInSequence;
 	QString manualZoomOutSequence;
 	QString focusToggleSequence;
 
-	/* Sound effects. Files the user picked are copied into the plugin's config
-	 * folder (sounds/); empty means the bundled default. */
-	bool soundEnabled = false;
 	static constexpr int kSoundSlots = 4;
-	bool soundOn[kSoundSlots] = {true, true, true, true}; /* each sound can be switched off on its own */
-	QString soundFile[kSoundSlots]; /* 0 = zoom in, 1 = zoom out, 2 = typing, 3 = mouse click */
-	QString soundName[kSoundSlots]; /* original file name, for display */
-	int soundVolume[kSoundSlots] = {80, 80, 60, 70};
-	QString soundTypingMode = QStringLiteral("tick"); /* "tick" or "loop" */
+	/* Sound effects. Files the user picked are copied into the plugin's config folder (sounds/); empty means the
+	 * bundled default. */
+	struct SoundSettings {
+		bool enabled = false;
+		bool on[kSoundSlots] = {true, true, true, true}; /* each sound can be switched off on its own */
+		QString file[kSoundSlots]; /* 0 = zoom in, 1 = zoom out, 2 = typing, 3 = mouse click */
+		QString name[kSoundSlots]; /* original file name, for display */
+		int volume[kSoundSlots] = {80, 80, 60, 70};
+		QString typingMode = QStringLiteral("tick"); /* "tick" or "loop" */
+	} sound;
 	QString focusOnSequence;
 	QString focusOffSequence;
 	bool followMouseRuntimeEnabled = true;
@@ -274,35 +283,45 @@ public:
 	bool portraitCover = true;
 	bool showStatusHud = false; /* status badge on the user's own monitor, hidden from the recording */
 	int statusHudCorner = 1;    /* 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right */
-	bool guideEnabled = false;  /* Reels safe-zone guide in the preview while not recording */
-	int guideTopPx = 270;       /* margins for a 1080 x 1920 video */
-	int guideBottomPx = 670;
-	int guideLeftPx = 65;
-	int guideRightPx = 65;
-	bool cursorRingEnabled = false; /* a ring around the mouse cursor in the video */
-	bool cursorRingIdle = true;     /* also while the view is not zoomed */
-	int cursorRingSize = 90;        /* outer diameter at 1x, canvas pixels */
-	int cursorRingPx = 6;           /* stroke thickness at 1x */
-	uint32_t cursorRingColor = 0xFFFFFFFF;
-	bool cursorRingRainbow = false;
-	int cursorRingSec = 10;
-	bool keyDisplayEnabled = false; /* pressed shortcuts shown as key caps in the video */
-	bool keyDisplayAll = false;     /* also plain keys, not only shortcuts */
-	int keyDisplaySize = 64;        /* key cap text height for a 1080-wide canvas */
-	int keyDisplayYPct = 58;        /* vertical position, percent of the canvas height */
-	double keyDisplaySec = 1.7;     /* seconds the key caps stay after the last key press, fade-out included */
-	QList<int> keyDisplayIgnoreQt;  /* Qt key combinations (key + modifiers) that the key display never shows */
+	/* Reels safe-zone guide in the preview while not recording. */
+	struct GuideSettings {
+		bool enabled = false;
+		int topPx = 270; /* margins for a 1080 x 1920 video */
+		int bottomPx = 670;
+		int leftPx = 65;
+		int rightPx = 65;
+	} guide;
+	/* A ring around the mouse cursor in the video. */
+	struct CursorRingSettings {
+		bool enabled = false;
+		bool idle = true; /* also while the view is not zoomed */
+		int size = 90;    /* outer diameter at 1x, canvas pixels */
+		int px = 6;       /* stroke thickness at 1x */
+		uint32_t color = 0xFFFFFFFF;
+		bool rainbow = false;
+		int sec = 10;
+	} cursorRing;
 	static constexpr int kMaxIgnoredKeys = 32;
-	std::atomic<int>
-		keyIgnoreVk[kMaxIgnoredKeys]{}; /* the same keys as virtual-key codes, read by the keyboard hook */
-	std::atomic<int>
-		keyIgnoreMods[kMaxIgnoredKeys]{}; /* modifier bits of each entry: 1 Ctrl, 2 Alt, 4 Shift, 8 Win */
-	std::atomic<int> keyIgnoreCount{0};
-	bool countdownOnDefaultRecord = false; /* OBS's own Start Recording button also counts down first */
-	int countdownSec = 3; /* seconds counted down before a recording that is started with the countdown */
+	/* Pressed shortcuts shown as key caps in the video. */
+	struct KeyDisplaySettings {
+		bool enabled = false;
+		bool all = false;    /* also plain keys, not only shortcuts */
+		int size = 64;       /* key cap text height for a 1080-wide canvas */
+		int yPct = 58;       /* vertical position, percent of the canvas height */
+		double sec = 1.7;    /* seconds the key caps stay after the last key press, fade-out included */
+		QList<int> ignoreQt; /* Qt key combinations (key + modifiers) that are never shown */
+		std::atomic<int>
+			ignoreVk[kMaxIgnoredKeys]{}; /* the same keys as virtual-key codes, read by the keyboard hook */
+		std::atomic<int>
+			ignoreMods[kMaxIgnoredKeys]{}; /* modifier bits of each entry: 1 Ctrl, 2 Alt, 4 Shift, 8 Win */
+		std::atomic<int> ignoreCount{0};
+	} keys;
+	/* Countdown before recording. */
+	struct CountdownSettings {
+		bool onDefaultRecord = false; /* OBS's own Start Recording button also counts down first */
+		int sec = 3; /* seconds counted down before a recording that is started with the countdown */
+	} countdown;
 	int recLimitSec = 90; /* the badge turns amber 10 s before this and red after it; 0 = no limit */
-	bool showCursorMarker = false;
-	bool showMarkerWhenNotZoomed = false;
 	/* Click-halo runtime state (not user settings). Used by zoominator-marker.cpp and the tick in
 	 * zoominator-controller.cpp. */
 	struct MarkerRuntime {
@@ -321,16 +340,22 @@ public:
 			0; /* opacity the new click's fade-in starts from (a halo still showing carries over) */
 		qint64 flashHoldUntilMs = 0;
 		qint64 flashFadeOutEndMs = 0;
+		obs_source_t *source = nullptr;
 	} mk;
-	/* The halo is centred on the cursor arrow (not its tip) and grows with the zoom, so it stays around the arrow. */
-	int markerOffsetX =
-		6; /* where the arrow's middle is, from the reported cursor position, in capture pixels at 1x */
-	int markerOffsetY = 10;
-	bool markerOnlyOnClick = true;
-	uint32_t markerColor = 0xFFFF0000;
-	int markerSize = 26;
-	int markerIdleSize = 26;
-	int markerThickness = 4;
+	/* Click halo. It is centred on the cursor arrow (not its tip) and grows with the zoom, so it stays around the
+	 * arrow. */
+	struct MarkerSettings {
+		bool enabled = false;
+		bool showWhenNotZoomed = false;
+		int offsetX =
+			6; /* where the arrow's middle is, from the reported cursor position, in capture pixels at 1x */
+		int offsetY = 10;
+		bool onlyOnClick = true;
+		uint32_t color = 0xFFFF0000;
+		int size = 26;
+		int idleSize = 26;
+		int thickness = 4;
+	} marker;
 	bool debug = false;
 
 	QSet<QString> includedSources;
@@ -460,9 +485,9 @@ private:
 	void hideFocusInScene(obs_scene_t *scene);
 	void hideFocusInAllScenes();
 	void updateIdleFocus(bool on);
-	bool wantsIdleFocus() const { return focusEnabled && showFocusWhenNotZoomed && (wantsDim() || wantsBlur()); }
+	bool wantsIdleFocus() const { return focus.enabled && focus.showWhenNotZoomed && (wantsDim() || wantsBlur()); }
 	void refreshIdleFocusTicking();
-	bool wantsCursorRingIdle() const { return cursorRingEnabled && cursorRingIdle && !shuttingDown; }
+	bool wantsCursorRingIdle() const { return cursorRing.enabled && cursorRing.idle && !shuttingDown; }
 	void refreshCursorRing();
 	void refreshKeyDisplay();
 	void hideKeyDisplayInAllScenes();
@@ -493,7 +518,6 @@ public:
 private:
 	void cancelCountdown();
 	void installRecordButtonFilter();
-	bool recordButtonFilterInstalled = false;
 	void onCountdownTick();
 	void registerCountdownHotkey();
 	void unregisterCountdownHotkey();
@@ -630,8 +654,8 @@ private:
 	};
 
 	/* Focus blur plumbing. attach/detach are main thread only. */
-	bool wantsBlur() const { return focusEnabled && focusStyle != FocusStyle::Dim; }
-	bool wantsDim() const { return focusEnabled && (focusStyle != FocusStyle::Blur || blurUnavailable); }
+	bool wantsBlur() const { return focus.enabled && focus.style != FocusStyle::Dim; }
+	bool wantsDim() const { return focus.enabled && (focus.style != FocusStyle::Blur || blurUnavailable); }
 	void attachBlurFilters();
 	/* Blur while not zoomed: filters on the target sources, owned separately from
 	 * sceneItems (which only exists while zooming). Main thread only. */
@@ -648,12 +672,7 @@ private:
 		obs_source_t *target = nullptr; /* strong ref */
 		obs_source_t *filter = nullptr; /* strong ref */
 	};
-	std::vector<TiltTarget> tiltTargets;
-	double tiltYaw = 0.0, tiltPitch = 0.0;              /* smoothed, radians */
-	std::atomic<double> tiltYawA{0.0}, tiltPitchA{0.0}; /* the same, readable from the graphics thread */
 	void applyTiltToIdlePoint(double &x, double &y) const;
-	qint64 tiltLastMs = 0;
-	qint64 tiltSyncMs = 0;
 	void updateTilt();
 	void detachTilt();
 	void updateIdleBlur(bool on, bool cursorOk, float sx, float sy);
@@ -688,7 +707,6 @@ private:
 	vec2 sceneContentMax{};
 
 	QPointer<ZoominatorDialog> dialog;
-	obs_source_t *markerSource = nullptr;
 	/* Focus spotlight runtime state (not user settings). Main thread only. */
 	struct FocusRuntime {
 		obs_source_t *source = nullptr;
@@ -697,28 +715,66 @@ private:
 		uint64_t appearanceHash = 0;
 		bool shown = false;
 	} focusRt;
+	/* Runtime state of the Reels guide (not user settings). Main thread only. */
+	struct GuideRuntime {
+		obs_source_t *source = nullptr;
+		bool shown = false;
+	} guideRt;
+	/* Runtime state of the cursor ring (not user settings). Main thread only. */
+	struct CursorRingRuntime {
+		obs_source_t *source = nullptr;
+		bool shown = false;
+	} cursorRingRt;
+	/* Runtime state of the key display (not user settings). Main thread only. */
+	struct KeyDisplayRuntime {
+		obs_source_t *source = nullptr;
+		bool shown = false;
+	} keysRt;
+	/* Runtime state of the countdown (not user settings). Main thread only. */
+	struct CountdownRuntime {
+		class ZoominatorCountdown *widget = nullptr;
+		QTimer timer;
+		int left = 0;
+		bool recordButtonFilterInstalled = false;
+	} countdownRt;
+	/* Runtime state of the sound effect (not user settings). Main thread only. */
+	struct SoundRuntime {
+		obs_source_t *src[kSoundSlots] = {nullptr, nullptr, nullptr, nullptr};
+		QString srcPath[kSoundSlots];
+		QString srcLoop[kSoundSlots];
+		qint64 clickLastMs = 0;
+		qint64 typingLastMs = 0;
+		bool typingLooping = false;
+	} soundRt;
+	/* Runtime state of the webcam ring (not user settings). Main thread only. */
+	struct CamRuntime {
+		obs_source_t *filter = nullptr;
+		obs_source_t *filterTarget = nullptr;
+		bool ringUnavailable = false;
+		/* Webcam layout: zoom progress last applied (0..1) and what was applied last, so the 500 ms refresh only
+		 * re-applies after a real change and never fights a drag in OBS. */
+		double progress = 0.0;
+		obs_sceneitem_t *layoutItem = nullptr;
+		int layoutKey[7] = {};
+	} camRt;
+	/* Runtime state of the frame (not user settings). Main thread only. */
+	struct FrameRuntime {
+		obs_source_t *source = nullptr;
+	} frameRt;
+	/* Runtime state of the 3D tilt (not user settings). Main thread only. */
+	struct TiltRuntime {
+		std::vector<TiltTarget> targets;
+		double yaw = 0.0, pitch = 0.0;              /* smoothed, radians */
+		std::atomic<double> yawA{0.0}, pitchA{0.0}; /* the same, readable from the graphics thread */
+		qint64 lastMs = 0;
+		qint64 syncMs = 0;
+	} tiltRt;
 	void publishDimSheet(); /* main thread, not zoomed: the screen's resting rectangle for the dim mask */
-	obs_source_t *frameSource = nullptr;
-	obs_source_t *guideSource = nullptr;
-	obs_source_t *cursorFxSource = nullptr;
-	bool cursorFxShown = false;
-	obs_source_t *keysSource = nullptr;
-	bool keysShown = false;
 	/* How many of the overlay items (guide, cursor ring, key display) are in the scene; they share the top of it. */
-	int overlayCount() const { return (guideShown ? 1 : 0) + (cursorFxShown ? 1 : 0) + (keysShown ? 1 : 0); }
-	class ZoominatorCountdown *countdownWidget = nullptr;
-	QTimer countdownTimer;
-	int countdownLeft = 0;
-	bool guideShown = false;
-	obs_source_t *camFilter = nullptr;
-	obs_source_t *camFilterTarget = nullptr;
-	bool camRingUnavailable = false;
-	/* Webcam layout: zoom progress last applied (0..1) and what was applied last,
-	 * so the 500 ms refresh only re-applies after a real change and never fights a
-	 * drag in OBS. */
-	double camProgress = 0.0;
-	obs_sceneitem_t *camLayoutItem = nullptr;
-	int camLayoutKey[7] = {};
+	int overlayCount() const
+	{
+		return (guideRt.shown ? 1 : 0) + (cursorRingRt.shown ? 1 : 0) + (keysRt.shown ? 1 : 0);
+	}
 	/* A global key and the modifiers it needs, ready for the hook procs. */
 	struct HotkeyBinding {
 		int vk = 0;
@@ -732,12 +788,6 @@ private:
 	HotkeyBinding manualZoomInBinding;
 	HotkeyBinding manualZoomOutBinding;
 	HotkeyBinding focusToggleBinding;
-	obs_source_t *soundSrc[kSoundSlots] = {nullptr, nullptr, nullptr, nullptr};
-	QString soundSrcPath[kSoundSlots];
-	QString soundSrcLoop[kSoundSlots];
-	qint64 soundClickLastMs = 0;
-	qint64 soundTypingLastMs = 0;
-	bool soundTypingLooping = false;
 	void typingLoopWatch();
 	QString effectiveSoundFile(int slot) const;
 	HotkeyBinding focusOnBinding;

@@ -33,8 +33,8 @@ void ZoominatorController::refreshFrame()
 	if (shuttingDown)
 		return;
 
-	if (!frameEnabled) {
-		if (frameSource) {
+	if (!frame.enabled) {
+		if (frameRt.source) {
 			zoominator_frame::clearRect();
 			hideFrameInAllScenes();
 		}
@@ -49,18 +49,18 @@ void ZoominatorController::refreshFrame()
 			out[3] = (float)((c >> 24) & 0xFF) / 255.0f;
 		};
 		zoominator_frame::Style st;
-		rgba(frameColor, st.borderColor);
-		rgba(frameBgColor, st.bgColor);
-		rgba(frameBgColor2, st.bgColor2);
-		st.bgMode = std::clamp(frameBgMode, 0, 2);
-		st.bgAngleDeg = (float)frameBgAngle;
-		st.borderPx = (float)std::clamp(frameBorderPx, 0, 80);
-		st.radiusPx = (float)std::clamp(frameRadiusPx, 0, 400);
-		st.glowPx = (float)std::clamp(frameGlowPx, 0, 200);
-		st.glowStrength = (float)std::clamp(frameGlowPct, 0, 100) / 100.0f;
-		st.rainbowBg = frameBgRainbow;
-		st.rainbowBorder = frameBorderRainbow;
-		st.rainbowSec = (float)std::clamp(frameRainbowSec, 2, 120);
+		rgba(frame.color, st.borderColor);
+		rgba(frame.bgColor, st.bgColor);
+		rgba(frame.bgColor2, st.bgColor2);
+		st.bgMode = std::clamp(frame.bgMode, 0, 2);
+		st.bgAngleDeg = (float)frame.bgAngle;
+		st.borderPx = (float)std::clamp(frame.borderPx, 0, 80);
+		st.radiusPx = (float)std::clamp(frame.radiusPx, 0, 400);
+		st.glowPx = (float)std::clamp(frame.glowPx, 0, 200);
+		st.glowStrength = (float)std::clamp(frame.glowPct, 0, 100) / 100.0f;
+		st.rainbowBg = frame.bgRainbow;
+		st.rainbowBorder = frame.borderRainbow;
+		st.rainbowSec = (float)std::clamp(frame.rainbowSec, 2, 120);
 		zoominator_frame::setStyle(st);
 	}
 
@@ -87,8 +87,8 @@ void ZoominatorController::refreshFrame()
 	if (!zooming) {
 		if (!haveBounds || mx.x - mn.x < 4.0f || mx.y - mn.y < 4.0f) {
 			zoominator_frame::clearRect();
-			if (frameSource) {
-				if (obs_sceneitem_t *hidden = find_scene_item_for_source(scene, frameSource)) {
+			if (frameRt.source) {
+				if (obs_sceneitem_t *hidden = find_scene_item_for_source(scene, frameRt.source)) {
 					if (obs_sceneitem_visible(hidden))
 						obs_sceneitem_set_visible(hidden, false);
 				}
@@ -98,16 +98,16 @@ void ZoominatorController::refreshFrame()
 		zoominator_frame::setRect(mn.x, mn.y, mx.x, mx.y);
 	}
 
-	if (!frameSource) {
-		frameSource = zoominator_frame::create();
-		if (!frameSource)
+	if (!frameRt.source) {
+		frameRt.source = zoominator_frame::create();
+		if (!frameRt.source)
 			return;
 	}
 
-	obs_sceneitem_t *item = find_scene_item_for_source(scene, frameSource);
+	obs_sceneitem_t *item = find_scene_item_for_source(scene, frameRt.source);
 	bool fresh = false;
 	if (!item) {
-		item = obs_scene_add(scene, frameSource);
+		item = obs_scene_add(scene, frameRt.source);
 		if (!item)
 			return;
 		normalize_frame_scene_item(item);
@@ -143,7 +143,7 @@ void ZoominatorController::refreshFrame()
 
 void ZoominatorController::hideFrameInAllScenes()
 {
-	if (!frameSource)
+	if (!frameRt.source)
 		return;
 
 	obs_frontend_source_list scenes{};
@@ -153,7 +153,7 @@ void ZoominatorController::hideFrameInAllScenes()
 		obs_scene_t *scene = sceneSource ? obs_scene_from_source(sceneSource) : nullptr;
 		if (!scene)
 			continue;
-		if (obs_sceneitem_t *item = find_scene_item_for_source(scene, frameSource)) {
+		if (obs_sceneitem_t *item = find_scene_item_for_source(scene, frameRt.source)) {
 			if (obs_sceneitem_visible(item))
 				obs_sceneitem_set_visible(item, false);
 		}

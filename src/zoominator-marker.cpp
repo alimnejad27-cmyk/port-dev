@@ -84,7 +84,7 @@ static void normalize_marker_scene_item(obs_sceneitem_t *item)
 /* Drawn larger when the halo grows with the zoom, so it stays sharp. */
 int ZoominatorController::markerImageSize() const
 {
-	const int base = std::max(markerSize, markerIdleSize);
+	const int base = std::max(marker.size, marker.idleSize);
 	return std::clamp(base * 3, 6, 512);
 }
 
@@ -93,7 +93,7 @@ void ZoominatorController::rebuildMarkerImage()
 	/* The image is drawn for the larger of the zoomed and not-zoomed sizes and the
 	 * scene item is scaled down to the one in use, so neither looks soft. */
 	const int size = markerImageSize();
-	const double f = (double)size / (double)std::clamp(markerSize, 6, 512);
+	const double f = (double)size / (double)std::clamp(marker.size, 6, 512);
 	const QString path = markerImagePath();
 	if (path.isEmpty())
 		return;
@@ -106,7 +106,7 @@ void ZoominatorController::rebuildMarkerImage()
 	QPainter painter(&img);
 	painter.setRenderHint(QPainter::Antialiasing, true);
 
-	QColor stroke = QColor::fromRgba(markerColor);
+	QColor stroke = QColor::fromRgba(marker.color);
 	if (!stroke.isValid())
 		stroke = QColor(255, 0, 0, 255);
 	if (stroke.alpha() == 0)
@@ -114,7 +114,7 @@ void ZoominatorController::rebuildMarkerImage()
 	stroke.setAlpha(255);
 
 	const qreal thickness =
-		std::clamp<qreal>((qreal)markerThickness * f, 1.0, std::max<qreal>(1.0, size / 2.0 - 2.0));
+		std::clamp<qreal>((qreal)marker.thickness * f, 1.0, std::max<qreal>(1.0, size / 2.0 - 2.0));
 	const qreal margin = thickness * 0.5 + 1.5;
 	const QRectF ringRect(margin, margin, size - margin * 2.0, size - margin * 2.0);
 
@@ -131,11 +131,11 @@ void ZoominatorController::rebuildMarkerImage()
 
 void ZoominatorController::ensureMarkerFilter()
 {
-	if (!markerSource)
+	if (!mk.source)
 		return;
 
 	if (mk.filter) {
-		obs_source_t *existing = obs_source_get_filter_by_name(markerSource, "ZoominatorOpacity");
+		obs_source_t *existing = obs_source_get_filter_by_name(mk.source, "ZoominatorOpacity");
 		if (existing) {
 			obs_source_release(existing);
 			return;
@@ -150,7 +150,7 @@ void ZoominatorController::ensureMarkerFilter()
 	obs_data_release(fsettings);
 
 	if (mk.filter)
-		obs_source_filter_add(markerSource, mk.filter);
+		obs_source_filter_add(mk.source, mk.filter);
 }
 
 void ZoominatorController::applyMarkerOpacity(int opacity255)
@@ -173,7 +173,7 @@ void ZoominatorController::applyMarkerOpacity(int opacity255)
 
 void ZoominatorController::ensureMarkerSource()
 {
-	if (markerSource)
+	if (mk.source)
 		return;
 
 	rebuildMarkerImage();
@@ -185,10 +185,10 @@ void ZoominatorController::ensureMarkerSource()
 	obs_data_t *settings = obs_data_create();
 	obs_data_set_string(settings, "file", path.toUtf8().constData());
 	obs_data_set_bool(settings, "unload", false);
-	markerSource = obs_source_create_private("image_source", kZoominatorMarkerSourceName, settings);
+	mk.source = obs_source_create_private("image_source", kZoominatorMarkerSourceName, settings);
 	obs_data_release(settings);
 
-	if (markerSource)
+	if (mk.source)
 		ensureMarkerFilter();
 }
 
@@ -198,10 +198,10 @@ obs_sceneitem_t *ZoominatorController::ensureMarkerItem(obs_scene_t *scene)
 		return nullptr;
 
 	ensureMarkerSource();
-	if (!markerSource)
+	if (!mk.source)
 		return nullptr;
 
-	remove_legacy_marker_items(scene, markerSource);
+	remove_legacy_marker_items(scene, mk.source);
 
 	struct Finder {
 		obs_source_t *want = nullptr;
@@ -221,14 +221,14 @@ obs_sceneitem_t *ZoominatorController::ensureMarkerItem(obs_scene_t *scene)
 		}
 	};
 
-	Finder finder{markerSource, nullptr};
+	Finder finder{mk.source, nullptr};
 	obs_scene_enum_items(scene, Finder::enum_cb, &finder);
 	if (finder.found) {
 		normalize_marker_scene_item(finder.found);
 		return finder.found;
 	}
 
-	obs_sceneitem_t *item = obs_scene_add(scene, markerSource);
+	obs_sceneitem_t *item = obs_scene_add(scene, mk.source);
 	if (!item)
 		return nullptr;
 
@@ -239,10 +239,10 @@ obs_sceneitem_t *ZoominatorController::ensureMarkerItem(obs_scene_t *scene)
 void ZoominatorController::hideMarkerInScene(obs_scene_t *scene)
 {
 	mk.zCount = 0; /* the next halo starts with fresh zoom readings */
-	if (!scene || !markerSource)
+	if (!scene || !mk.source)
 		return;
 
-	remove_legacy_marker_items(scene, markerSource);
+	remove_legacy_marker_items(scene, mk.source);
 
 	struct Finder {
 		obs_source_t *want = nullptr;
@@ -262,7 +262,7 @@ void ZoominatorController::hideMarkerInScene(obs_scene_t *scene)
 		}
 	};
 
-	Finder finder{markerSource, nullptr};
+	Finder finder{mk.source, nullptr};
 	obs_scene_enum_items(scene, Finder::enum_cb, &finder);
 	if (finder.found)
 		obs_sceneitem_set_visible(finder.found, false);
@@ -270,24 +270,24 @@ void ZoominatorController::hideMarkerInScene(obs_scene_t *scene)
 
 void ZoominatorController::updateMarkerAppearance()
 {
-	const uint32_t appearanceHash = ((uint32_t)std::clamp(markerSize, 6, 512) * 73856093u) ^
-					((uint32_t)std::clamp(markerThickness, 1, 64) * 19349663u) ^
-					((uint32_t)std::clamp(markerIdleSize, 6, 256) * 83492791u) ^
-					(markerColor * 2654435761u);
+	const uint32_t appearanceHash = ((uint32_t)std::clamp(marker.size, 6, 512) * 73856093u) ^
+					((uint32_t)std::clamp(marker.thickness, 1, 64) * 19349663u) ^
+					((uint32_t)std::clamp(marker.idleSize, 6, 256) * 83492791u) ^
+					(marker.color * 2654435761u);
 
-	if (markerSource && mk.appearanceHash == appearanceHash)
+	if (mk.source && mk.appearanceHash == appearanceHash)
 		return;
 
 	rebuildMarkerImage();
 	ensureMarkerSource();
-	if (!markerSource)
+	if (!mk.source)
 		return;
 
 	const QString path = markerImagePath();
 	obs_data_t *settings = obs_data_create();
 	obs_data_set_string(settings, "file", path.toUtf8().constData());
 	obs_data_set_bool(settings, "unload", false);
-	obs_source_update(markerSource, settings);
+	obs_source_update(mk.source, settings);
 	obs_data_release(settings);
 	mk.appearanceHash = appearanceHash;
 	mk.currentOpacity = -1;
@@ -295,7 +295,7 @@ void ZoominatorController::updateMarkerAppearance()
 
 bool ZoominatorController::captureMarkerClickPosition()
 {
-	if (!showCursorMarker || !markerOnlyOnClick)
+	if (!marker.enabled || !marker.onlyOnClick)
 		return false;
 
 	int cx = 0, cy = 0;
@@ -328,13 +328,13 @@ bool ZoominatorController::captureMarkerClickPosition()
 
 bool ZoominatorController::isMarkerFlashActive(qint64 nowMs) const
 {
-	return showCursorMarker && markerOnlyOnClick && mk.clickHasPos && mk.flashFadeOutEndMs > 0 &&
+	return marker.enabled && marker.onlyOnClick && mk.clickHasPos && mk.flashFadeOutEndMs > 0 &&
 	       nowMs < mk.flashFadeOutEndMs;
 }
 
 int ZoominatorController::currentMarkerOpacity(qint64 nowMs)
 {
-	if (!showCursorMarker || !markerOnlyOnClick || !mk.clickHasPos)
+	if (!marker.enabled || !marker.onlyOnClick || !mk.clickHasPos)
 		return 0;
 
 	static constexpr qint64 kMarkerFadeInMs = 110;
@@ -364,7 +364,7 @@ int ZoominatorController::currentMarkerOpacity(qint64 nowMs)
 
 void ZoominatorController::updateMarkerPosition(obs_scene_t *scene, double x, double y, int opacity255)
 {
-	if (!showCursorMarker)
+	if (!marker.enabled)
 		return;
 
 	const int clampedOpacity = std::clamp(opacity255, 0, 255);
@@ -424,8 +424,8 @@ void ZoominatorController::updateMarkerPosition(obs_scene_t *scene, double x, do
 	{
 		const double imgSize = (double)markerImageSize();
 		/* The not-zoomed size at 1x, the zoomed size times the zoom from 1.5x up, blended in between. */
-		const double idleW = (double)std::clamp(markerIdleSize, 6, 512);
-		const double zoomW = (double)std::clamp(markerSize, 6, 512) * zNow;
+		const double idleW = (double)std::clamp(marker.idleSize, 6, 512);
+		const double zoomW = (double)std::clamp(marker.size, 6, 512) * zNow;
 		const double blend = std::clamp((zNow - 1.0) / 0.5, 0.0, 1.0);
 		const double wanted = idleW + (zoomW - idleW) * blend;
 		vec2 sc{};
@@ -435,8 +435,8 @@ void ZoominatorController::updateMarkerPosition(obs_scene_t *scene, double x, do
 
 	/* The cursor arrow is drawn by the capture and grows with the zoom, but its hot spot is the tip: centre the
 	 * halo on the arrow's middle instead (offsets in capture pixels at 1x). */
-	x += (double)markerOffsetX * arrowScaleX;
-	y += (double)markerOffsetY * arrowScaleY;
+	x += (double)marker.offsetX * arrowScaleX;
+	y += (double)marker.offsetY * arrowScaleY;
 
 	vec2 pos{};
 	pos.x = (float)x;

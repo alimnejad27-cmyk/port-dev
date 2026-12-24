@@ -26,9 +26,9 @@ void ZoominatorController::refreshCursorRing()
 	if (shuttingDown)
 		return;
 
-	if (!cursorRingEnabled) {
+	if (!cursorRing.enabled) {
 		zoominator_cursorfx::setCursor(false, 0.0, 0.0, 1.0);
-		if (cursorFxShown)
+		if (cursorRingRt.shown)
 			hideCursorRingInAllScenes();
 		return;
 	}
@@ -40,11 +40,11 @@ void ZoominatorController::refreshCursorRing()
 		out[3] = (float)((c >> 24) & 0xFF) / 255.0f;
 	};
 	zoominator_cursorfx::Style st;
-	st.sizePx = (float)std::clamp(cursorRingSize, 20, 400);
-	st.thicknessPx = (float)std::clamp(cursorRingPx, 1, 40);
-	rgba(cursorRingColor, st.color);
-	st.rainbow = cursorRingRainbow;
-	st.rainbowSec = (float)std::clamp(cursorRingSec, 2, 120);
+	st.sizePx = (float)std::clamp(cursorRing.size, 20, 400);
+	st.thicknessPx = (float)std::clamp(cursorRing.px, 1, 40);
+	rgba(cursorRing.color, st.color);
+	st.rainbow = cursorRing.rainbow;
+	st.rainbowSec = (float)std::clamp(cursorRing.sec, 2, 120);
 	zoominator_cursorfx::setStyle(st);
 
 	obs_source_t *sceneSource = obs_frontend_get_current_scene();
@@ -59,16 +59,16 @@ void ZoominatorController::refreshCursorRing()
 		~Guard() { obs_source_release(s); }
 	} guard{sceneSource};
 
-	if (!cursorFxSource) {
-		cursorFxSource = zoominator_cursorfx::create();
-		if (!cursorFxSource)
+	if (!cursorRingRt.source) {
+		cursorRingRt.source = zoominator_cursorfx::create();
+		if (!cursorRingRt.source)
 			return;
 	}
 
-	obs_sceneitem_t *item = find_scene_item_for_source(scene, cursorFxSource);
+	obs_sceneitem_t *item = find_scene_item_for_source(scene, cursorRingRt.source);
 	bool fresh = false;
 	if (!item) {
-		item = obs_scene_add(scene, cursorFxSource);
+		item = obs_scene_add(scene, cursorRingRt.source);
 		if (!item)
 			return;
 		normalizeItem(item);
@@ -93,14 +93,14 @@ void ZoominatorController::refreshCursorRing()
 
 	if (!obs_sceneitem_visible(item))
 		obs_sceneitem_set_visible(item, true);
-	cursorFxShown = true;
+	cursorRingRt.shown = true;
 }
 
 void ZoominatorController::hideCursorRingInAllScenes()
 {
-	cursorFxShown = false;
+	cursorRingRt.shown = false;
 	zoominator_cursorfx::setCursor(false, 0.0, 0.0, 1.0);
-	if (!cursorFxSource)
+	if (!cursorRingRt.source)
 		return;
 
 	obs_frontend_source_list scenes{};
@@ -110,7 +110,7 @@ void ZoominatorController::hideCursorRingInAllScenes()
 		obs_scene_t *scene = sceneSource ? obs_scene_from_source(sceneSource) : nullptr;
 		if (!scene)
 			continue;
-		if (obs_sceneitem_t *item = find_scene_item_for_source(scene, cursorFxSource)) {
+		if (obs_sceneitem_t *item = find_scene_item_for_source(scene, cursorRingRt.source)) {
 			if (obs_sceneitem_visible(item))
 				obs_sceneitem_set_visible(item, false);
 		}
