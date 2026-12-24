@@ -360,9 +360,9 @@ void ZoominatorController::publishScreenRect(const std::vector<obs_sceneitem_t *
 /* Marker placement is published rather than applied: creating the marker source, rebuilding its image and setting
  * filter values all mutate the scene graph, which must not happen from the graphics tick. The Qt timer picks this
  * up. A cursor dot does not need frame-perfect timing; the zoom transform does, which is the whole point of this
- * split. "steady" is the shortcut taken when the followed view has not moved enough to move the items. */
+ * split. */
 void ZoominatorController::publishOverlayPlacement(const ViewTransform &tf, const CursorSample &cursor, double ttA,
-						   double cw, double ch, bool steady)
+						   double cw, double ch)
 {
 	/* Without a click position the halo is hidden; its place then defaults to the canvas centre. */
 	float markerSceneX = (float)(cw * 0.5);
@@ -390,15 +390,11 @@ void ZoominatorController::publishOverlayPlacement(const ViewTransform &tf, cons
 	pendingFocusX = canvasX(cursor.x);
 	pendingFocusY = canvasY(cursor.y);
 	pendingFocusOpacity = (int)std::lround(ttA * 255.0);
+	pendingFocusFresh = true;
 	pendingCursorVisible = cursorRingEnabled && cursor.mapped && cursor.inside;
 	pendingCursorZ = tf.z;
 	pendingCursorX = canvasX(cursor.x);
 	pendingCursorY = canvasY(cursor.y);
-	/* Only the shortcut has ever set these two; kept as it was. */
-	if (steady) {
-		pendingMarkerZ = tf.z;
-		pendingFocusFresh = true;
-	}
 }
 
 void ZoominatorController::applyZoomToScene(double t)
@@ -490,7 +486,7 @@ void ZoominatorController::applyZoomToScene(double t)
 		const float dy = tf.view.fy - lastFollowAnchorY;
 		const bool followMovedEnough = !lastFollowAnchorValid || ((dx * dx + dy * dy) >= 1.0f);
 		if (!followMovedEnough && nowApplyMs - lastTransformApplyMs < 16) {
-			publishOverlayPlacement(tf, cursor, ttA, cw, ch, true);
+			publishOverlayPlacement(tf, cursor, ttA, cw, ch);
 			return;
 		}
 	}
@@ -510,5 +506,5 @@ void ZoominatorController::applyZoomToScene(double t)
 	applyCamLayout(scene, ttA, animDir.load(std::memory_order_relaxed) != 0);
 
 	publishScreenRect(liveItems);
-	publishOverlayPlacement(tf, cursor, ttA, cw, ch, false);
+	publishOverlayPlacement(tf, cursor, ttA, cw, ch);
 }

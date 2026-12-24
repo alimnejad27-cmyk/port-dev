@@ -408,7 +408,7 @@ private:
 	void ensureMarkerFilter();
 	void applyMarkerOpacity(int opacity255);
 	void updateMarkerAppearance();
-	void updateMarkerPosition(obs_scene_t *scene, double x, double y, int opacity255, double zoomK = 1.0);
+	void updateMarkerPosition(obs_scene_t *scene, double x, double y, int opacity255);
 	int markerImageSize() const;
 	bool captureMarkerClickPosition();
 	bool isMarkerFlashActive(qint64 nowMs) const;
@@ -438,7 +438,7 @@ private:
 				 const std::vector<obs_sceneitem_t *> &liveItems);
 	void publishScreenRect(const std::vector<obs_sceneitem_t *> &liveItems);
 	void publishOverlayPlacement(const ViewTransform &tf, const CursorSample &cursor, double ttA, double cw,
-				     double ch, bool steady);
+				     double ch);
 	void followEdgeZoneGoal(double cursorX, double cursorY, double zoom, double zoomRamp, double canvasW,
 				double canvasH, bool centerAnchor, double &goalX, double &goalY);
 
@@ -535,7 +535,6 @@ private:
 	double pendingCursorY = 0.0;
 	double pendingCursorZ = 1.0;
 	double pendingMarkerX = 0.0;
-	double pendingMarkerZ = 1.0;
 	double pendingMarkerY = 0.0;
 	bool tickCallbackAdded = false;
 	std::atomic<bool> tickingWanted{false};

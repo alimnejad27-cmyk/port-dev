@@ -661,7 +661,7 @@ void ZoominatorController::onTick()
 			if (showCursorMarker && opacity > 0) {
 				double hx = mk.clickX, hy = mk.clickY;
 				applyTiltToIdlePoint(hx, hy);
-				updateMarkerPosition(scene, hx, hy, opacity, 1.0);
+				updateMarkerPosition(scene, hx, hy, opacity);
 			} else
 				hideMarkerInScene(scene);
 		}
@@ -758,7 +758,7 @@ void ZoominatorController::onTick()
 	 * the placement the graphics tick published. */
 	if (obs_scene_t *sc = sceneSource ? obs_scene_from_source(sceneSource) : nullptr) {
 		bool markerVisible = false;
-		double markerX = 0.0, markerY = 0.0, markerZ = 1.0;
+		double markerX = 0.0, markerY = 0.0;
 		bool focusVisible = false;
 		double focusX = 0.0, focusY = 0.0;
 		int focusOpacity = 0;
@@ -774,7 +774,6 @@ void ZoominatorController::onTick()
 			markerVisible = pendingMarkerVisible;
 			markerX = pendingMarkerX;
 			markerY = pendingMarkerY;
-			markerZ = pendingMarkerZ;
 			focusVisible = pendingFocusVisible;
 			focusX = pendingFocusX;
 			focusY = pendingFocusY;
@@ -812,7 +811,7 @@ void ZoominatorController::onTick()
 		if (showCursorMarker && markerVisible && (zoomedNow || showMarkerWhenNotZoomed)) {
 			const int opacity = currentMarkerOpacity(QDateTime::currentMSecsSinceEpoch());
 			if (opacity > 0)
-				updateMarkerPosition(sc, markerX, markerY, opacity, std::max(1.0, markerZ));
+				updateMarkerPosition(sc, markerX, markerY, opacity);
 			else
 				hideMarkerInScene(sc);
 		} else if (showCursorMarker) {
