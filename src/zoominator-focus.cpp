@@ -296,8 +296,8 @@ void ZoominatorController::placeFocusBelowOverlays(obs_scene_t *scene, obs_scene
 	/* The frame item sits directly above the zoomed items. The dim must go above
 	 * it, otherwise the frame background is left bright until the next frame
 	 * refresh moves it back under the dim (a visible half-second glitch). */
-	if (frameSource) {
-		if (obs_sceneitem_t *frameItem = find_scene_item_for_source(scene, frameSource)) {
+	if (frameRt.source) {
+		if (obs_sceneitem_t *frameItem = find_scene_item_for_source(scene, frameRt.source)) {
 			if (frameItem != item && obs_sceneitem_visible(frameItem))
 				topIndex = std::max(topIndex, (int)obs_sceneitem_get_order_position(frameItem));
 		}
@@ -370,7 +370,7 @@ void ZoominatorController::updateFocus(obs_scene_t *scene, double x, double y, i
 		sc.x = sc.y = (float)(kFocusImageScale * k);
 		obs_sceneitem_set_scale(item, &sc);
 		zoominator_dimmask::setItem(pos.x, pos.y, sc.x);
-		zoominator_dimmask::setRadius(frameEnabled ? (float)std::clamp(frameRadiusPx, 0, 400) : 0.0f);
+		zoominator_dimmask::setRadius(frame.enabled ? (float)std::clamp(frame.radiusPx, 0, 400) : 0.0f);
 		if (!zoomActive.load(std::memory_order_acquire))
 			publishDimSheet();
 	}

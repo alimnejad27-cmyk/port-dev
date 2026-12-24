@@ -185,14 +185,6 @@ public:
 	bool autoZoomOutEnabled = true;
 	/* While typing in auto mode, follow the text caret instead of the mouse (Windows). */
 	bool caretFollow = true;
-	/* Frame: fills everything outside the captured area with a colour and draws a
-	 * glowing border around it. The zoom happens inside the frame. */
-	bool frameEnabled = false;
-	uint32_t frameColor = 0xFF2ECC40;
-	uint32_t frameBgColor = 0xFF000000;
-	uint32_t frameBgColor2 = 0xFF0B3A52;
-	int frameBgMode = 0; /* 0 solid, 1 linear gradient, 2 radial gradient */
-	int frameBgAngle = 90;
 
 	/* Webcam ring: turns the chosen source (a phone camera, a webcam) into a circle with a ring and glow, and
 	 * scales it with the zoom. */
@@ -222,13 +214,23 @@ public:
 		int zoomY = 540;
 		int zoomSize = 375;
 	} cam;
-	int frameBorderPx = 4;
-	int frameRadiusPx = 24;
-	int frameGlowPx = 80;
-	int frameGlowPct = 70;
-	bool frameBgRainbow = false;     /* background colours cycle round the colour wheel */
-	bool frameBorderRainbow = false; /* border and glow colour cycle round the colour wheel */
-	int frameRainbowSec = 10;        /* seconds for one full turn */
+	/* Frame: fills everything outside the captured area with a colour and draws a glowing border around it. The
+	 * zoom happens inside the frame. */
+	struct FrameSettings {
+		bool enabled = false;
+		uint32_t color = 0xFF2ECC40;
+		uint32_t bgColor = 0xFF000000;
+		uint32_t bgColor2 = 0xFF0B3A52;
+		int bgMode = 0; /* 0 solid, 1 linear gradient, 2 radial gradient */
+		int bgAngle = 90;
+		int borderPx = 4;
+		int radiusPx = 24;
+		int glowPx = 80;
+		int glowPct = 70;
+		bool bgRainbow = false;     /* background colours cycle round the colour wheel */
+		bool borderRainbow = false; /* border and glow colour cycle round the colour wheel */
+		int rainbowSec = 10;        /* seconds for one full turn */
+	} frame;
 	/* Size = focusRadius; shape = light cone; focusSoftness is derived from both. beamRadiusForCone only migrates
 	 * settings saved by the cone-only version (no radius stored). */
 	static int beamRadiusForCone(int cone);
@@ -758,8 +760,11 @@ private:
 		obs_sceneitem_t *layoutItem = nullptr;
 		int layoutKey[7] = {};
 	} camRt;
+	/* Runtime state of the frame (not user settings). Main thread only. */
+	struct FrameRuntime {
+		obs_source_t *source = nullptr;
+	} frameRt;
 	void publishDimSheet(); /* main thread, not zoomed: the screen's resting rectangle for the dim mask */
-	obs_source_t *frameSource = nullptr;
 	/* How many of the overlay items (guide, cursor ring, key display) are in the scene; they share the top of it. */
 	int overlayCount() const
 	{

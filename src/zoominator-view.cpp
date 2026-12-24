@@ -334,7 +334,7 @@ void ZoominatorController::applyItemTransforms(const ViewTransform &tf, const Cu
 void ZoominatorController::publishScreenRect(const std::vector<obs_sceneitem_t *> &liveItems)
 {
 	/* Frame: the screen's rectangle as it appears right now. */
-	if (frameEnabled || tilt3dEnabled || focus.enabled) {
+	if (frame.enabled || tilt3dEnabled || focus.enabled) {
 		vec2 fmn{}, fmx{};
 		bool fvalid = false;
 		for (auto &state : sceneItems) {
@@ -350,7 +350,7 @@ void ZoominatorController::publishScreenRect(const std::vector<obs_sceneitem_t *
 		}
 		if (fvalid && focus.enabled)
 			zoominator_dimmask::setSheet(fmn.x, fmn.y, fmx.x, fmx.y);
-		if (fvalid && frameEnabled)
+		if (fvalid && frame.enabled)
 			zoominator_frame::setRect(fmn.x, fmn.y, fmx.x, fmx.y);
 		if (fvalid && tilt3dEnabled)
 			zoominator_tilt::setSheet(fmn.x, fmn.y, fmx.x, fmx.y);
