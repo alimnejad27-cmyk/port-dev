@@ -938,7 +938,7 @@ bool ZoominatorController::needsKeyboardHook() const
 
 bool ZoominatorController::needsMouseHook() const
 {
-	return triggerType == "mouse" || showCursorMarker || wheelZoomEnabled || (triggerType == "auto" && autoOnClick);
+	return triggerType == "mouse" || marker.enabled || wheelZoomEnabled || (triggerType == "auto" && autoOnClick);
 }
 
 void ZoominatorController::installHooks()

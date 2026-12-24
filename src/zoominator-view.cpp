@@ -370,7 +370,7 @@ void ZoominatorController::publishOverlayPlacement(const ViewTransform &tf, cons
 	bool markerHasPoint = false;
 
 	std::lock_guard<std::mutex> lock(inputMutex);
-	if (showCursorMarker && mk.clickHasPos) {
+	if (marker.enabled && mk.clickHasPos) {
 		markerSceneX = mk.clickX;
 		markerSceneY = mk.clickY;
 		markerHasPoint = true;
@@ -383,7 +383,7 @@ void ZoominatorController::publishOverlayPlacement(const ViewTransform &tf, cons
 		return (double)tf.view.anchorY + (y - (double)tf.view.fy) * tf.z + tf.offsetY;
 	};
 
-	pendingMarkerVisible = showCursorMarker && markerHasPoint;
+	pendingMarkerVisible = marker.enabled && markerHasPoint;
 	pendingMarkerX = canvasX(markerSceneX);
 	pendingMarkerY = canvasY(markerSceneY);
 	pendingFocusVisible = focusEnabled && cursor.mapped && cursor.inside;

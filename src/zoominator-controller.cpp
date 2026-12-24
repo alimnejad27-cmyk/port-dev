@@ -349,7 +349,7 @@ ZoominatorController::ZoominatorController()
 
 ZoominatorController::~ZoominatorController()
 {
-	markerSource = nullptr;
+	mk.source = nullptr;
 }
 
 void ZoominatorController::initialize()
@@ -380,7 +380,7 @@ void ZoominatorController::initialize()
 		refreshIdleFocusTicking();
 	});
 	QTimer::singleShot(3000, this, [this]() { requestRecoveryRestore(); });
-	QTimer::singleShot(5000, this, [this]() { cleanup_legacy_marker_items_all_scenes(markerSource); });
+	QTimer::singleShot(5000, this, [this]() { cleanup_legacy_marker_items_all_scenes(mk.source); });
 }
 
 void ZoominatorController::shutdown()
@@ -638,7 +638,7 @@ void ZoominatorController::onTick()
 			ensureTicking(false);
 		return;
 	}
-	if (!zoomTickWanted && !showMarkerWhenNotZoomed) {
+	if (!zoomTickWanted && !marker.showWhenNotZoomed) {
 		std::lock_guard<std::mutex> lock(inputMutex);
 		mk.clickHasPos = false;
 		mk.flashStartMs = 0;
@@ -658,7 +658,7 @@ void ZoominatorController::onTick()
 		obs_source_t *sceneSource = obs_frontend_get_current_scene();
 		if (obs_scene_t *scene = sceneSource ? obs_scene_from_source(sceneSource) : nullptr) {
 			const int opacity = currentMarkerOpacity(nowMs);
-			if (showCursorMarker && opacity > 0) {
+			if (marker.enabled && opacity > 0) {
 				double hx = mk.clickX, hy = mk.clickY;
 				applyTiltToIdlePoint(hx, hy);
 				updateMarkerPosition(scene, hx, hy, opacity);
@@ -808,13 +808,13 @@ void ZoominatorController::onTick()
 		const bool zoomedNow = zoomedView() || animT > 0.001 ||
 				       (mk.flashStartedZoomed.load(std::memory_order_relaxed) &&
 					isMarkerFlashActive(QDateTime::currentMSecsSinceEpoch()));
-		if (showCursorMarker && markerVisible && (zoomedNow || showMarkerWhenNotZoomed)) {
+		if (marker.enabled && markerVisible && (zoomedNow || marker.showWhenNotZoomed)) {
 			const int opacity = currentMarkerOpacity(QDateTime::currentMSecsSinceEpoch());
 			if (opacity > 0)
 				updateMarkerPosition(sc, markerX, markerY, opacity);
 			else
 				hideMarkerInScene(sc);
-		} else if (showCursorMarker) {
+		} else if (marker.enabled) {
 			hideMarkerInScene(sc);
 		}
 	}

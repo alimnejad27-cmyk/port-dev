@@ -315,8 +315,6 @@ public:
 		int sec = 3; /* seconds counted down before a recording that is started with the countdown */
 	} countdown;
 	int recLimitSec = 90; /* the badge turns amber 10 s before this and red after it; 0 = no limit */
-	bool showCursorMarker = false;
-	bool showMarkerWhenNotZoomed = false;
 	/* Click-halo runtime state (not user settings). Used by zoominator-marker.cpp and the tick in
 	 * zoominator-controller.cpp. */
 	struct MarkerRuntime {
@@ -335,16 +333,22 @@ public:
 			0; /* opacity the new click's fade-in starts from (a halo still showing carries over) */
 		qint64 flashHoldUntilMs = 0;
 		qint64 flashFadeOutEndMs = 0;
+		obs_source_t *source = nullptr;
 	} mk;
-	/* The halo is centred on the cursor arrow (not its tip) and grows with the zoom, so it stays around the arrow. */
-	int markerOffsetX =
-		6; /* where the arrow's middle is, from the reported cursor position, in capture pixels at 1x */
-	int markerOffsetY = 10;
-	bool markerOnlyOnClick = true;
-	uint32_t markerColor = 0xFFFF0000;
-	int markerSize = 26;
-	int markerIdleSize = 26;
-	int markerThickness = 4;
+	/* Click halo. It is centred on the cursor arrow (not its tip) and grows with the zoom, so it stays around the
+	 * arrow. */
+	struct MarkerSettings {
+		bool enabled = false;
+		bool showWhenNotZoomed = false;
+		int offsetX =
+			6; /* where the arrow's middle is, from the reported cursor position, in capture pixels at 1x */
+		int offsetY = 10;
+		bool onlyOnClick = true;
+		uint32_t color = 0xFFFF0000;
+		int size = 26;
+		int idleSize = 26;
+		int thickness = 4;
+	} marker;
 	bool debug = false;
 
 	QSet<QString> includedSources;
@@ -701,7 +705,6 @@ private:
 	vec2 sceneContentMax{};
 
 	QPointer<ZoominatorDialog> dialog;
-	obs_source_t *markerSource = nullptr;
 	/* Focus spotlight runtime state (not user settings). Main thread only. */
 	struct FocusRuntime {
 		obs_source_t *source = nullptr;

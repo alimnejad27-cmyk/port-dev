@@ -137,12 +137,12 @@ constexpr ScalarSetting kScalarSettings[] = {
 	{"follow_edge_zone_pct", nullptr, FIELD(followEdgeZonePct), nullptr, nullptr, 0, 0,
 	 ZoominatorController::kFollowEdgeZoneMaxPct},
 	{"rec_limit_sec", nullptr, FIELD(recLimitSec), nullptr, nullptr, 90, 0, 600},
-	{"show_cursor_marker", FIELD(showCursorMarker), nullptr, nullptr, nullptr, 0, 0, 1},
-	{"show_marker_when_not_zoomed", FIELD(showMarkerWhenNotZoomed), nullptr, nullptr, nullptr, 0, 0, 1},
-	{"marker_offset_x", nullptr, FIELD(markerOffsetX), nullptr, nullptr, 6, -100, 100},
-	{"marker_offset_y", nullptr, FIELD(markerOffsetY), nullptr, nullptr, 10, -100, 100},
-	{"marker_size", nullptr, FIELD(markerSize), nullptr, nullptr, 26, kNoMin, kNoMax},
-	{"marker_thickness", nullptr, FIELD(markerThickness), nullptr, nullptr, 4, kNoMin, kNoMax},
+	{"show_cursor_marker", FIELD(marker.enabled), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"show_marker_when_not_zoomed", FIELD(marker.showWhenNotZoomed), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"marker_offset_x", nullptr, FIELD(marker.offsetX), nullptr, nullptr, 6, -100, 100},
+	{"marker_offset_y", nullptr, FIELD(marker.offsetY), nullptr, nullptr, 10, -100, 100},
+	{"marker_size", nullptr, FIELD(marker.size), nullptr, nullptr, 26, kNoMin, kNoMax},
+	{"marker_thickness", nullptr, FIELD(marker.thickness), nullptr, nullptr, 4, kNoMin, kNoMax},
 	{"frame_enabled", FIELD(frameEnabled), nullptr, nullptr, nullptr, 0, 0, 1},
 	{"frame_color", nullptr, nullptr, FIELD(frameColor), nullptr, 0xFF2ECC40, 0, 0},
 	{"frame_bg_color", nullptr, nullptr, FIELD(frameBgColor), nullptr, 0xFF000000, 0, 0},
@@ -307,9 +307,9 @@ void ZoominatorController::loadSettings()
 	mouseIdleTimeoutMs = 0;
 
 	reset_scalar_settings(*this);
-	markerOnlyOnClick = true;
-	markerColor = 0xFFFF0000;
-	markerIdleSize = 26;
+	marker.onlyOnClick = true;
+	marker.color = 0xFFFF0000;
+	marker.idleSize = 26;
 
 	const QString p = configPath();
 	if (p.isEmpty())
@@ -495,14 +495,14 @@ void ZoominatorController::loadSettings()
 
 	// Continuous cursor tracking was inaccurate on captures whose aspect ratio
 	// differs from the OBS canvas. The marker is intentionally click-only.
-	markerOnlyOnClick = true;
+	marker.onlyOnClick = true;
 	if (obs_data_has_user_value(data, "marker_color"))
-		markerColor = (uint32_t)obs_data_get_int(data, "marker_color");
+		marker.color = (uint32_t)obs_data_get_int(data, "marker_color");
 	load_scalar_settings(*this, data); /* marker_size is read here, before the idle size falls back to it */
-	markerIdleSize = markerSize;
+	marker.idleSize = marker.size;
 	if (obs_data_has_user_value(data, "marker_idle_size"))
-		markerIdleSize = (int)obs_data_get_int(data, "marker_idle_size");
-	markerIdleSize = std::clamp(markerIdleSize, 6, 256);
+		marker.idleSize = (int)obs_data_get_int(data, "marker_idle_size");
+	marker.idleSize = std::clamp(marker.idleSize, 6, 256);
 
 	savedLayouts.clear();
 	if (obs_data_array_t *layArr = obs_data_get_array(data, "unzoomed_layouts")) {
@@ -993,8 +993,8 @@ void ZoominatorController::saveSettings()
 	obs_data_set_int(data, "mouse_idle_timeout_ms", mouseIdleTimeoutMs);
 	save_scalar_settings(*this, data);
 	obs_data_set_bool(data, "marker_only_on_click", true);
-	obs_data_set_int(data, "marker_color", (long long)markerColor);
-	obs_data_set_int(data, "marker_idle_size", markerIdleSize);
+	obs_data_set_int(data, "marker_color", (long long)marker.color);
+	obs_data_set_int(data, "marker_idle_size", marker.idleSize);
 	obs_data_set_bool(data, "recovery_active", recoveryActive);
 	saveRecoveryMap(data);
 
