@@ -188,6 +188,16 @@ inline double smoothstep(double t)
 	return t * t * (3.0 - 2.0 * t);
 }
 
+/* Back-ease-out used by Punch. Rises past 1.0 (peak ~1.05 near t=0.636) and
+ * settles back to exactly 1.0 at t=1. */
+inline double punch_curve(double t)
+{
+	const double c1 = 1.2;
+	const double c3 = c1 + 1.0;
+	const double u = t - 1.0;
+	return 1.0 + c3 * u * u * u + c1 * u * u;
+}
+
 inline void ensure_parent_dir_exists(const QString &filePath)
 {
 	if (filePath.isEmpty())

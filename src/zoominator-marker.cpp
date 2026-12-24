@@ -362,7 +362,7 @@ int ZoominatorController::currentMarkerOpacity(qint64 nowMs)
 	return (int)std::round((1.0 - smoothstep(tOut)) * 255.0);
 }
 
-void ZoominatorController::updateMarkerPosition(obs_scene_t *scene, double x, double y, int opacity255, double zoomK)
+void ZoominatorController::updateMarkerPosition(obs_scene_t *scene, double x, double y, int opacity255)
 {
 	if (!showCursorMarker)
 		return;
@@ -407,7 +407,6 @@ void ZoominatorController::updateMarkerPosition(obs_scene_t *scene, double x, do
 			}
 		}
 	}
-	(void)zoomK;
 	/* A one-frame glitch in a reading must not show: take the middle of the last three readings. */
 	if (mk.zCount == 0) {
 		mk.zHist[0] = mk.zHist[1] = mk.zHist[2] = zNow;

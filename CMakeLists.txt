@@ -97,6 +97,7 @@ target_sources(
     src/zoominator-settings.cpp
     src/zoominator-sound.cpp
     src/zoominator-triggers.cpp
+    src/zoominator-view.cpp
     src/zoominator-controller.hpp
     src/zoominator-dialog.cpp
     src/zoominator-dialog.hpp

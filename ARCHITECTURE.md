@@ -23,7 +23,8 @@ over several files so each can be read on its own.
 | --- | --- |
 | `plugin-main.cpp` | OBS module entry; registers the blur filter and starts the controller |
 | `zoominator-controller.hpp` | The class: settings, state, every method declaration |
-| `zoominator-controller.cpp` | Lifecycle, wheel zoom, easing, `applyZoomToScene`, `onTick`, `videoTick` |
+| `zoominator-controller.cpp` | Lifecycle, wheel zoom, `onTick`, `videoTick` |
+| `zoominator-view.cpp` | `applyZoomToScene` and its steps: view point, offset, item transforms, overlay placement (graphics thread) |
 | `zoominator-settings.cpp` | Defaults, `loadSettings`/`saveSettings`, enum <-> string |
 | `zoominator-recovery.cpp` | Remembers original transforms to undo a crash mid-zoom |
 | `zoominator-sceneitems.cpp` | Read/apply/capture/restore scene item transforms |

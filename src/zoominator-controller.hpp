@@ -408,12 +408,37 @@ private:
 	void ensureMarkerFilter();
 	void applyMarkerOpacity(int opacity255);
 	void updateMarkerAppearance();
-	void updateMarkerPosition(obs_scene_t *scene, double x, double y, int opacity255, double zoomK = 1.0);
+	void updateMarkerPosition(obs_scene_t *scene, double x, double y, int opacity255);
 	int markerImageSize() const;
 	bool captureMarkerClickPosition();
 	bool isMarkerFlashActive(qint64 nowMs) const;
 	int currentMarkerOpacity(qint64 nowMs);
+	/* The steps of applyZoomToScene (zoominator-view.cpp). Graphics thread only. */
+	struct CursorSample {
+		float x = 0.0f, y = 0.0f; /* scene coordinates */
+		bool mapped = false, inside = false;
+	};
+	struct ViewPoint {
+		float fx, fy;           /* point of the scene to look at */
+		float anchorX, anchorY; /* where on the canvas it goes */
+	};
+	struct ViewTransform {
+		ViewPoint view{};
+		double z = 1.0;
+		double offsetX = 0.0, offsetY = 0.0;
+	};
 	void applyZoomToScene(double t);
+	void updateCursorActivity(const CursorSample &cursor, qint64 nowMs);
+	ViewPoint computeViewPoint(const CursorSample &cursor, double z, double ttA, double cw, double ch,
+				   bool centerAnchor);
+	void computeViewOffset(const ViewPoint &view, double z, double cw, double ch, double &offsetX,
+			       double &offsetY) const;
+	void applyIdlePan(const CursorSample &cursor, float fx, double ttA, double cw, double &offsetX);
+	void applyItemTransforms(const ViewTransform &tf, const CursorSample &cursor, double ttA,
+				 const std::vector<obs_sceneitem_t *> &liveItems);
+	void publishScreenRect(const std::vector<obs_sceneitem_t *> &liveItems);
+	void publishOverlayPlacement(const ViewTransform &tf, const CursorSample &cursor, double ttA, double cw,
+				     double ch);
 	void followEdgeZoneGoal(double cursorX, double cursorY, double zoom, double zoomRamp, double canvasW,
 				double canvasH, bool centerAnchor, double &goalX, double &goalY);
 
@@ -510,7 +535,6 @@ private:
 	double pendingCursorY = 0.0;
 	double pendingCursorZ = 1.0;
 	double pendingMarkerX = 0.0;
-	double pendingMarkerZ = 1.0;
 	double pendingMarkerY = 0.0;
 	bool tickCallbackAdded = false;
 	std::atomic<bool> tickingWanted{false};
