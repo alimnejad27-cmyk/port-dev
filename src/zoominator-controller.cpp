@@ -296,16 +296,6 @@ void ZoominatorController::finishWheelZoomGesture()
 /* Maps linear animation progress 0..1 to eased progress. Only Punch can leave
  * the 0..1 range (a small overshoot on the way in); callers that interpolate
  * positions rather than scale must clamp. */
-/* Back-ease-out used by Punch. Rises past 1.0 (peak ~1.05 near t=0.636) and
- * settles back to exactly 1.0 at t=1. */
-static inline double punch_curve(double t)
-{
-	const double c1 = 1.2;
-	const double c3 = c1 + 1.0;
-	const double u = t - 1.0;
-	return 1.0 + c3 * u * u * u + c1 * u * u;
-}
-
 static constexpr double kPunchPeakT = 0.636;
 
 /* Inverse of punch_curve on its rising branch [0, kPunchPeakT]. Values at or
