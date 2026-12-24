@@ -750,6 +750,9 @@ void ZoominatorController::onTick()
 		if (sceneItems.empty())
 			return;
 		attachBlurFilters();
+	} else {
+		/* The sideways follow keeps the engine running, so a focus change must not wait for the next start. */
+		syncBlurFilters();
 	}
 
 	obs_source_t *sceneSource = obs_frontend_get_current_scene();
