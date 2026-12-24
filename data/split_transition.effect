@@ -59,6 +59,33 @@ float4 PSSplit(VertData vert_in) : TARGET
 	return float4(col, alpha);
 }
 
+// While the halves stand still there is nothing to blur: one sample of each is enough.
+float4 PSStill(VertData vert_in) : TARGET
+{
+	float4 scene = show_b > 0.5 ? tex_b.Sample(tex_sampler, vert_in.uv) : tex_a.Sample(tex_sampler, vert_in.uv);
+	float lx = vert_in.uv.x + shift;
+	float rx = vert_in.uv.x - shift;
+	float4 l = tex_left.Sample(tex_sampler, float2(lx, vert_in.uv.y));
+	float4 r = tex_right.Sample(tex_sampler, float2(rx, vert_in.uv.y));
+	float la = l.a * step(0.0, lx) * step(lx, 1.0);
+	float ra = r.a * step(0.0, rx) * step(rx, 1.0);
+
+	float3 col = scene.rgb * (1.0 - la) + l.rgb * la;
+	col = col * (1.0 - ra) + r.rgb * ra;
+	float alpha = scene.a * (1.0 - la) + la;
+	alpha = alpha * (1.0 - ra) + ra;
+	return float4(col, alpha);
+}
+
+technique DrawStill
+{
+	pass
+	{
+		vertex_shader = VSDefault(vert_in);
+		pixel_shader  = PSStill(vert_in);
+	}
+}
+
 technique Draw
 {
 	pass
