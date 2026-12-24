@@ -233,7 +233,7 @@ public:
 		bool borderRainbow = false; /* border and glow colour cycle round the colour wheel */
 		int rainbowSec = 10;        /* seconds for one full turn */
 	} frame;
-	/* Size = focusRadius; shape = light cone; focusSoftness is derived from both. beamRadiusForCone only migrates
+	/* Size = focus.radius; shape = light cone; focus.softness is derived from both. beamRadiusForCone only migrates
 	 * settings saved by the cone-only version (no radius stored). */
 	static int beamRadiusForCone(int cone);
 	static int beamSoftnessForCone(int cone, int radius);
