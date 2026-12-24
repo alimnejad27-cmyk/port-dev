@@ -659,7 +659,7 @@ uint32_t overlayHeight(void *)
 obs_properties_t *overlayProperties(void *data)
 {
 	obs_properties_t *props = properties(data);
-	obs_properties_add_button(props, "play", obs_module_text("Split.Play"), overlayPlayClicked);
+	obs_properties_add_button2(props, "play", obs_module_text("Split.Play"), overlayPlayClicked, data);
 	obs_properties_add_text(props, "hotkey_hint", obs_module_text("Split.HotkeyHint"), OBS_TEXT_INFO);
 	return props;
 }
