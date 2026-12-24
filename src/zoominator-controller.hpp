@@ -164,12 +164,14 @@ public:
 	/* Not zoomed: pan the capture sideways so it follows the mouse in x. */
 	bool idleFollowX = false;
 	/* 3D camera: the captured screen leans towards the mouse. */
-	bool tilt3dEnabled = false;
-	double tilt3dMaxX = 12.0;       /* degrees of turn when the mouse is at the left / right edge */
-	double tilt3dMaxY = 8.0;        /* degrees of turn when the mouse is at the top / bottom edge */
-	double tilt3dPerspective = 2.0; /* camera distance in multiples of the screen's longer side */
-	bool tilt3dInvert = false;
-	bool tilt3dInZoom = true; /* keep the turn while zoomed (fades only near the screen's edges) */
+	struct TiltSettings {
+		bool enabled = false;
+		double maxX = 12.0;       /* degrees of turn when the mouse is at the left / right edge */
+		double maxY = 8.0;        /* degrees of turn when the mouse is at the top / bottom edge */
+		double perspective = 2.0; /* camera distance in multiples of the screen's longer side */
+		bool invert = false;
+		bool inZoom = true; /* keep the turn while zoomed (fades only near the screen's edges) */
+	} tilt;
 	QString wheelZoomModifier = QStringLiteral("alt");
 	int animInMs = 180;
 	int animOutMs = 320;
@@ -670,12 +672,7 @@ private:
 		obs_source_t *target = nullptr; /* strong ref */
 		obs_source_t *filter = nullptr; /* strong ref */
 	};
-	std::vector<TiltTarget> tiltTargets;
-	double tiltYaw = 0.0, tiltPitch = 0.0;              /* smoothed, radians */
-	std::atomic<double> tiltYawA{0.0}, tiltPitchA{0.0}; /* the same, readable from the graphics thread */
 	void applyTiltToIdlePoint(double &x, double &y) const;
-	qint64 tiltLastMs = 0;
-	qint64 tiltSyncMs = 0;
 	void updateTilt();
 	void detachTilt();
 	void updateIdleBlur(bool on, bool cursorOk, float sx, float sy);
@@ -764,6 +761,14 @@ private:
 	struct FrameRuntime {
 		obs_source_t *source = nullptr;
 	} frameRt;
+	/* Runtime state of the 3D tilt (not user settings). Main thread only. */
+	struct TiltRuntime {
+		std::vector<TiltTarget> targets;
+		double yaw = 0.0, pitch = 0.0;              /* smoothed, radians */
+		std::atomic<double> yawA{0.0}, pitchA{0.0}; /* the same, readable from the graphics thread */
+		qint64 lastMs = 0;
+		qint64 syncMs = 0;
+	} tiltRt;
 	void publishDimSheet(); /* main thread, not zoomed: the screen's resting rectangle for the dim mask */
 	/* How many of the overlay items (guide, cursor ring, key display) are in the scene; they share the top of it. */
 	int overlayCount() const

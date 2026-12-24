@@ -2082,15 +2082,15 @@ void ZoominatorDialog::loadFromController()
 		chkCenterFocus->setChecked(c.centerFocus);
 		chkPortraitCover->setChecked(c.portraitCover);
 		chkIdleFollowX->setChecked(c.idleFollowX);
-		chkTilt3d->setChecked(c.tilt3dEnabled);
-		spTiltX->setValue(c.tilt3dMaxX);
-		spTiltY->setValue(c.tilt3dMaxY);
-		spTiltPersp->setValue(c.tilt3dPerspective);
-		chkTiltInvert->setChecked(c.tilt3dInvert);
-		chkTiltInZoom->setChecked(c.tilt3dInZoom);
+		chkTilt3d->setChecked(c.tilt.enabled);
+		spTiltX->setValue(c.tilt.maxX);
+		spTiltY->setValue(c.tilt.maxY);
+		spTiltPersp->setValue(c.tilt.perspective);
+		chkTiltInvert->setChecked(c.tilt.invert);
+		chkTiltInZoom->setChecked(c.tilt.inZoom);
 		for (QWidget *w : {(QWidget *)spTiltX, (QWidget *)spTiltY, (QWidget *)spTiltPersp,
 				   (QWidget *)chkTiltInvert, (QWidget *)chkTiltInZoom})
-			w->setEnabled(c.tilt3dEnabled);
+			w->setEnabled(c.tilt.enabled);
 		chkShowCursorMarker->setChecked(c.marker.enabled);
 		chkShowMarkerWhenNotZoomed->setChecked(c.marker.showWhenNotZoomed);
 		spMarkerSize->setEnabled(c.marker.enabled);
@@ -2303,12 +2303,12 @@ void ZoominatorDialog::applyToController()
 	c.mouseIdleTimeoutMs = 0;
 	c.portraitCover = chkPortraitCover->isChecked();
 	c.idleFollowX = chkIdleFollowX->isChecked();
-	c.tilt3dEnabled = chkTilt3d->isChecked();
-	c.tilt3dMaxX = spTiltX->value();
-	c.tilt3dMaxY = spTiltY->value();
-	c.tilt3dPerspective = spTiltPersp->value();
-	c.tilt3dInvert = chkTiltInvert->isChecked();
-	c.tilt3dInZoom = chkTiltInZoom->isChecked();
+	c.tilt.enabled = chkTilt3d->isChecked();
+	c.tilt.maxX = spTiltX->value();
+	c.tilt.maxY = spTiltY->value();
+	c.tilt.perspective = spTiltPersp->value();
+	c.tilt.invert = chkTiltInvert->isChecked();
+	c.tilt.inZoom = chkTiltInZoom->isChecked();
 	c.marker.enabled = chkShowCursorMarker->isChecked();
 	c.marker.showWhenNotZoomed = chkShowMarkerWhenNotZoomed->isChecked();
 	c.marker.onlyOnClick = true;

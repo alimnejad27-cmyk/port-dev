@@ -634,7 +634,7 @@ void ZoominatorController::onTick()
 	if (idleFocus || (!zoomTickWanted && (focusRt.shown || !idleBlurs.empty())))
 		updateIdleFocus(idleFocus);
 	if (!zoomTickWanted && !mk.clickHasPos) {
-		if (!idleFocus && !idleFollowX && !tilt3dEnabled && !wantsCursorRingIdle())
+		if (!idleFocus && !idleFollowX && !tilt.enabled && !wantsCursorRingIdle())
 			ensureTicking(false);
 		return;
 	}
@@ -644,7 +644,7 @@ void ZoominatorController::onTick()
 		mk.flashStartMs = 0;
 		mk.flashHoldUntilMs = 0;
 		mk.flashFadeOutEndMs = 0;
-		if (!idleFocus && !idleFollowX && !tilt3dEnabled && !wantsCursorRingIdle())
+		if (!idleFocus && !idleFollowX && !tilt.enabled && !wantsCursorRingIdle())
 			ensureTicking(false);
 		return;
 	}
@@ -673,7 +673,7 @@ void ZoominatorController::onTick()
 			mk.flashStartMs = 0;
 			mk.flashHoldUntilMs = 0;
 			mk.flashFadeOutEndMs = 0;
-			if (!idleFocus && !idleFollowX && !tilt3dEnabled && !wantsCursorRingIdle())
+			if (!idleFocus && !idleFollowX && !tilt.enabled && !wantsCursorRingIdle())
 				ensureTicking(false);
 		}
 		return;
@@ -734,7 +734,7 @@ void ZoominatorController::onTick()
 			if (debug)
 				blog(LOG_WARNING, "[Zoominator] No movable scene items in current scene.");
 			tickingWanted.store(false, std::memory_order_release);
-			if (!idleFollowX && !tilt3dEnabled)
+			if (!idleFollowX && !tilt.enabled)
 				ensureTicking(false);
 			resetState();
 			return;
