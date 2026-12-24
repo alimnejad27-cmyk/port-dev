@@ -307,8 +307,11 @@ public:
 			ignoreMods[kMaxIgnoredKeys]{}; /* modifier bits of each entry: 1 Ctrl, 2 Alt, 4 Shift, 8 Win */
 		std::atomic<int> ignoreCount{0};
 	} keys;
-	bool countdownOnDefaultRecord = false; /* OBS's own Start Recording button also counts down first */
-	int countdownSec = 3; /* seconds counted down before a recording that is started with the countdown */
+	/* Countdown before recording. */
+	struct CountdownSettings {
+		bool onDefaultRecord = false; /* OBS's own Start Recording button also counts down first */
+		int sec = 3; /* seconds counted down before a recording that is started with the countdown */
+	} countdown;
 	int recLimitSec = 90; /* the badge turns amber 10 s before this and red after it; 0 = no limit */
 	bool showCursorMarker = false;
 	bool showMarkerWhenNotZoomed = false;
@@ -502,7 +505,6 @@ public:
 private:
 	void cancelCountdown();
 	void installRecordButtonFilter();
-	bool recordButtonFilterInstalled = false;
 	void onCountdownTick();
 	void registerCountdownHotkey();
 	void unregisterCountdownHotkey();
@@ -721,6 +723,13 @@ private:
 		obs_source_t *source = nullptr;
 		bool shown = false;
 	} keysRt;
+	/* Runtime state of the countdown (not user settings). Main thread only. */
+	struct CountdownRuntime {
+		class ZoominatorCountdown *widget = nullptr;
+		QTimer timer;
+		int left = 0;
+		bool recordButtonFilterInstalled = false;
+	} countdownRt;
 	void publishDimSheet(); /* main thread, not zoomed: the screen's resting rectangle for the dim mask */
 	obs_source_t *frameSource = nullptr;
 	/* How many of the overlay items (guide, cursor ring, key display) are in the scene; they share the top of it. */
@@ -728,9 +737,6 @@ private:
 	{
 		return (guideRt.shown ? 1 : 0) + (cursorRingRt.shown ? 1 : 0) + (keysRt.shown ? 1 : 0);
 	}
-	class ZoominatorCountdown *countdownWidget = nullptr;
-	QTimer countdownTimer;
-	int countdownLeft = 0;
 	obs_source_t *camFilter = nullptr;
 	obs_source_t *camFilterTarget = nullptr;
 	bool camRingUnavailable = false;

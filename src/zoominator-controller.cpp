@@ -335,8 +335,8 @@ ZoominatorController::ZoominatorController()
 	hudTimer.setInterval(100);
 	connect(&hudTimer, &QTimer::timeout, this, [this]() { refreshHud(); });
 	hudTimer.start();
-	countdownTimer.setInterval(1000);
-	connect(&countdownTimer, &QTimer::timeout, this, [this]() { onCountdownTick(); });
+	countdownRt.timer.setInterval(1000);
+	connect(&countdownRt.timer, &QTimer::timeout, this, [this]() { onCountdownTick(); });
 	frameTimer.setInterval(500);
 	connect(&frameTimer, &QTimer::timeout, this, [this]() {
 		refreshFrame();

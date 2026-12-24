@@ -2173,8 +2173,8 @@ void ZoominatorDialog::loadFromController()
 				   (QWidget *)btnCamIdleTake, (QWidget *)btnCamZoomTake})
 			w->setEnabled(c.camRingEnabled && c.camLayoutEnabled);
 		chkDebug->setChecked(c.debug);
-		spCountdown->setValue(c.countdownSec);
-		chkCountdownDefault->setChecked(c.countdownOnDefaultRecord);
+		spCountdown->setValue(c.countdown.sec);
+		chkCountdownDefault->setChecked(c.countdown.onDefaultRecord);
 		chkCursorRing->setChecked(c.cursorRing.enabled);
 		chkCursorRingIdle->setChecked(c.cursorRing.idle);
 		spCursorRingSize->setValue(c.cursorRing.size);
@@ -2354,8 +2354,8 @@ void ZoominatorDialog::applyToController()
 	if (btnMarkerColor)
 		c.markerColor = (uint32_t)btnMarkerColor->property("markerRgba").toUInt();
 	c.debug = chkDebug->isChecked();
-	c.countdownSec = spCountdown->value();
-	c.countdownOnDefaultRecord = chkCountdownDefault->isChecked();
+	c.countdown.sec = spCountdown->value();
+	c.countdown.onDefaultRecord = chkCountdownDefault->isChecked();
 	c.cursorRing.enabled = chkCursorRing->isChecked();
 	c.cursorRing.idle = chkCursorRingIdle->isChecked();
 	c.cursorRing.size = spCursorRingSize->value();
