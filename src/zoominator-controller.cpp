@@ -792,7 +792,7 @@ void ZoominatorController::onTick()
 			zoominator_cursorfx::setCursor(cursorVisible && (cursorRing.idle || ringZoomed), cursorX,
 						       cursorY, std::max(1.0, cursorZ));
 		}
-		const bool keepIdle = showFocusWhenNotZoomed && wantsDim();
+		const bool keepIdle = focus.showWhenNotZoomed && wantsDim();
 		if (wantsDim() && focusVisible && (focusOpacity > 0 || keepIdle)) {
 			updateFocus(sc, focusX, focusY, keepIdle ? 255 : focusOpacity, false, focusOpacity);
 		} else if (keepIdle && !focusFresh) {
@@ -978,7 +978,7 @@ void ZoominatorController::refreshHud()
 	if (st.level < 1.0)
 		st.level = 1.0;
 
-	st.flags << qMakePair(QStringLiteral("FOCUS"), focusEnabled);
+	st.flags << qMakePair(QStringLiteral("FOCUS"), focus.enabled);
 	st.recording = obs_frontend_recording_active() ? (obs_frontend_recording_paused() ? 2 : 1) : 0;
 	{
 		qint64 ms = recAccumMs;

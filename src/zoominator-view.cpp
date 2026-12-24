@@ -308,21 +308,21 @@ void ZoominatorController::applyItemTransforms(const ViewTransform &tf, const Cu
 			const float cxSrc = (mx - state.orig.effectivePos.x) / osx + (float)state.orig.crop.left;
 			const float cySrc = (my - state.orig.effectivePos.y) / osy + (float)state.orig.crop.top;
 			const float shown = std::max(0.0001f, (osx + osy) * 0.5f * (float)z);
-			const float blurSrc = std::min(12.0f, (float)focusBlurPx / shown);
-			const bool on = focusEnabled && mapped && snapInside;
-			if (showFocusWhenNotZoomed) {
+			const float blurSrc = std::min(12.0f, (float)focus.blurPx / shown);
+			const bool on = focus.enabled && mapped && snapInside;
+			if (focus.showWhenNotZoomed) {
 				/* Stays fully on and only the radius eases between the two sizes. */
 				const double idleS = focusIdleScale();
 				const double rad =
-					(double)coneRadius(focusIdleRadius) +
-					((double)coneRadius(focusRadius) - (double)coneRadius(focusIdleRadius)) * ttA;
+					(double)coneRadius(focus.idleRadius) +
+					((double)coneRadius(focus.radius) - (double)coneRadius(focus.idleRadius)) * ttA;
 				const double softK = idleS + (1.0 - idleS) * ttA;
 				zoominator_blur::setParams(state.blurFilter, cxSrc, cySrc, (float)rad / shown,
 							   (float)(coneSoftness() * softK) / shown, blurSrc,
 							   on ? 1.0f : 0.0f);
 			} else {
 				zoominator_blur::setParams(state.blurFilter, cxSrc, cySrc,
-							   (float)coneRadius(focusRadius) / shown,
+							   (float)coneRadius(focus.radius) / shown,
 							   (float)coneSoftness() / shown, blurSrc,
 							   on ? (float)ttA : 0.0f);
 			}
@@ -334,7 +334,7 @@ void ZoominatorController::applyItemTransforms(const ViewTransform &tf, const Cu
 void ZoominatorController::publishScreenRect(const std::vector<obs_sceneitem_t *> &liveItems)
 {
 	/* Frame: the screen's rectangle as it appears right now. */
-	if (frameEnabled || tilt3dEnabled || focusEnabled) {
+	if (frameEnabled || tilt3dEnabled || focus.enabled) {
 		vec2 fmn{}, fmx{};
 		bool fvalid = false;
 		for (auto &state : sceneItems) {
@@ -348,7 +348,7 @@ void ZoominatorController::publishScreenRect(const std::vector<obs_sceneitem_t *
 			moved.effectiveScale = state.lastAppliedScale;
 			accumulateItemBounds(moved, obs_sceneitem_get_source(state.item), fmn, fmx, fvalid);
 		}
-		if (fvalid && focusEnabled)
+		if (fvalid && focus.enabled)
 			zoominator_dimmask::setSheet(fmn.x, fmn.y, fmx.x, fmx.y);
 		if (fvalid && frameEnabled)
 			zoominator_frame::setRect(fmn.x, fmn.y, fmx.x, fmx.y);
@@ -386,7 +386,7 @@ void ZoominatorController::publishOverlayPlacement(const ViewTransform &tf, cons
 	pendingMarkerVisible = marker.enabled && markerHasPoint;
 	pendingMarkerX = canvasX(markerSceneX);
 	pendingMarkerY = canvasY(markerSceneY);
-	pendingFocusVisible = focusEnabled && cursor.mapped && cursor.inside;
+	pendingFocusVisible = focus.enabled && cursor.mapped && cursor.inside;
 	pendingFocusX = canvasX(cursor.x);
 	pendingFocusY = canvasY(cursor.y);
 	pendingFocusOpacity = (int)std::lround(ttA * 255.0);

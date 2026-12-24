@@ -227,22 +227,23 @@ public:
 	bool frameBgRainbow = false;     /* background colours cycle round the colour wheel */
 	bool frameBorderRainbow = false; /* border and glow colour cycle round the colour wheel */
 	int frameRainbowSec = 10;        /* seconds for one full turn */
-	/* Focus: dims everything except a soft spotlight around the cursor while zoomed. */
-	bool focusEnabled = false;
-	bool showFocusWhenNotZoomed = false;
-	int focusDimPct = 55;
-	int focusRadius = 300;
-	int focusIdleRadius = 300;
-	int focusSoftness = 80;
-	int focusCone = 50; /* "light cone" 0..100: small = tight flashlight, large = wide gentle light */
 	/* Size = focusRadius; shape = light cone; focusSoftness is derived from both. beamRadiusForCone only migrates
 	 * settings saved by the cone-only version (no radius stored). */
 	static int beamRadiusForCone(int cone);
 	static int beamSoftnessForCone(int cone, int radius);
 	static int coneForBeamRadius(int radius); /* inverse, to carry old radius settings over */
-	FocusStyle focusStyle = FocusStyle::Dim;
-	/* Blur radius in canvas pixels for the Blur styles. */
-	int focusBlurPx = 16;
+	/* Dims everything except a soft spotlight around the cursor while zoomed. */
+	struct FocusSettings {
+		bool enabled = false;
+		bool showWhenNotZoomed = false;
+		int dimPct = 55;
+		int radius = 300;
+		int idleRadius = 300;
+		int softness = 80;
+		int cone = 50; /* "light cone" 0..100: small = tight flashlight, large = wide gentle light */
+		FocusStyle style = FocusStyle::Dim;
+		int blurPx = 16; /* blur radius in canvas pixels for the Blur styles */
+	} focus;
 	/* Automatic mode only: zoom in (and stay zoomed) / zoom out on demand. */
 	QString manualZoomInSequence;
 	QString manualZoomOutSequence;
@@ -478,7 +479,7 @@ private:
 	void hideFocusInScene(obs_scene_t *scene);
 	void hideFocusInAllScenes();
 	void updateIdleFocus(bool on);
-	bool wantsIdleFocus() const { return focusEnabled && showFocusWhenNotZoomed && (wantsDim() || wantsBlur()); }
+	bool wantsIdleFocus() const { return focus.enabled && focus.showWhenNotZoomed && (wantsDim() || wantsBlur()); }
 	void refreshIdleFocusTicking();
 	bool wantsCursorRingIdle() const { return cursorRing.enabled && cursorRing.idle && !shuttingDown; }
 	void refreshCursorRing();
@@ -647,8 +648,8 @@ private:
 	};
 
 	/* Focus blur plumbing. attach/detach are main thread only. */
-	bool wantsBlur() const { return focusEnabled && focusStyle != FocusStyle::Dim; }
-	bool wantsDim() const { return focusEnabled && (focusStyle != FocusStyle::Blur || blurUnavailable); }
+	bool wantsBlur() const { return focus.enabled && focus.style != FocusStyle::Dim; }
+	bool wantsDim() const { return focus.enabled && (focus.style != FocusStyle::Blur || blurUnavailable); }
 	void attachBlurFilters();
 	/* Blur while not zoomed: filters on the target sources, owned separately from
 	 * sceneItems (which only exists while zooming). Main thread only. */

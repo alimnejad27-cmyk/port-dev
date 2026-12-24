@@ -189,10 +189,10 @@ constexpr ScalarSetting kScalarSettings[] = {
 	{"caret_follow", FIELD(caretFollow), nullptr, nullptr, nullptr, 1, 0, 1},
 	{"auto_hold_ms", nullptr, FIELD(autoHoldMs), nullptr, nullptr, 2500, 300, 60000},
 	{"auto_zoom_out_enabled", FIELD(autoZoomOutEnabled), nullptr, nullptr, nullptr, 1, 0, 1},
-	{"focus_enabled", FIELD(focusEnabled), nullptr, nullptr, nullptr, 0, 0, 1},
-	{"show_focus_when_not_zoomed", FIELD(showFocusWhenNotZoomed), nullptr, nullptr, nullptr, 0, 0, 1},
-	{"focus_dim_pct", nullptr, FIELD(focusDimPct), nullptr, nullptr, 55, 0, 100},
-	{"focus_blur_px", nullptr, FIELD(focusBlurPx), nullptr, nullptr, 16, 0, 60},
+	{"focus_enabled", FIELD(focus.enabled), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"show_focus_when_not_zoomed", FIELD(focus.showWhenNotZoomed), nullptr, nullptr, nullptr, 0, 0, 1},
+	{"focus_dim_pct", nullptr, FIELD(focus.dimPct), nullptr, nullptr, 55, 0, 100},
+	{"focus_blur_px", nullptr, FIELD(focus.blurPx), nullptr, nullptr, 16, 0, 60},
 	{"center_focus", FIELD(centerFocus), nullptr, nullptr, nullptr, 0, 0, 1},
 	{"portrait_cover", FIELD(portraitCover), nullptr, nullptr, nullptr, 1, 0, 1},
 	{"debug", FIELD(debug), nullptr, nullptr, nullptr, 0, 0, 1},
@@ -278,11 +278,11 @@ void ZoominatorController::loadSettings()
 	animOutMs = 320;
 	zoomAnchor = ZoomAnchorMode::CursorFollow;
 	easing = ZoomEasing::Smooth;
-	focusRadius = 300;
-	focusIdleRadius = 300;
-	focusSoftness = 80;
-	focusCone = 50;
-	focusStyle = FocusStyle::Dim;
+	focus.radius = 300;
+	focus.idleRadius = 300;
+	focus.softness = 80;
+	focus.cone = 50;
+	focus.style = FocusStyle::Dim;
 	camSourceName.clear();
 	manualZoomInSequence.clear();
 	manualZoomOutSequence.clear();
@@ -412,25 +412,25 @@ void ZoominatorController::loadSettings()
 		easing = zoomEasingFromString(getStr("easing"));
 
 	if (obs_data_has_user_value(data, "focus_radius"))
-		focusRadius = (int)obs_data_get_int(data, "focus_radius");
-	focusIdleRadius = focusRadius;
+		focus.radius = (int)obs_data_get_int(data, "focus_radius");
+	focus.idleRadius = focus.radius;
 	if (obs_data_has_user_value(data, "focus_idle_radius"))
-		focusIdleRadius = (int)obs_data_get_int(data, "focus_idle_radius");
+		focus.idleRadius = (int)obs_data_get_int(data, "focus_idle_radius");
 	/* The beam is set by the light cone alone. Settings from before that carry their radius over to it. */
 	const bool hasRadius = obs_data_has_user_value(data, "focus_radius");
 	if (obs_data_has_user_value(data, "focus_beam")) {
-		focusCone = (int)obs_data_get_int(data, "focus_beam");
+		focus.cone = (int)obs_data_get_int(data, "focus_beam");
 		if (!hasRadius)
-			focusRadius = beamRadiusForCone(std::clamp(focusCone, 0, 100));
+			focus.radius = beamRadiusForCone(std::clamp(focus.cone, 0, 100));
 	} else {
-		focusCone = coneForBeamRadius(focusRadius);
+		focus.cone = coneForBeamRadius(focus.radius);
 	}
 	if (obs_data_has_user_value(data, "focus_style"))
-		focusStyle = focusStyleFromString(getStr("focus_style"));
-	focusRadius = std::clamp(focusRadius, 40, 2000);
-	focusIdleRadius = std::clamp(focusIdleRadius, 40, 2000);
-	focusCone = std::clamp(focusCone, 0, 100);
-	focusSoftness = beamSoftnessForCone(focusCone, focusRadius);
+		focus.style = focusStyleFromString(getStr("focus_style"));
+	focus.radius = std::clamp(focus.radius, 40, 2000);
+	focus.idleRadius = std::clamp(focus.idleRadius, 40, 2000);
+	focus.cone = std::clamp(focus.cone, 0, 100);
+	focus.softness = beamSoftnessForCone(focus.cone, focus.radius);
 	camSourceName = getStr("cam_source");
 	manualZoomInSequence = getStr("manual_zoom_in_hotkey");
 	keys.ignoreQt.clear();
@@ -949,10 +949,10 @@ void ZoominatorController::saveSettings()
 	obs_data_set_int(data, "anim_out_ms", animOutMs);
 	obs_data_set_string(data, "zoom_anchor", zoomAnchorModeToString(zoomAnchor).toUtf8().constData());
 	obs_data_set_string(data, "easing", zoomEasingToString(easing).toUtf8().constData());
-	obs_data_set_int(data, "focus_radius", focusRadius);
-	obs_data_set_int(data, "focus_idle_radius", focusIdleRadius);
-	obs_data_set_int(data, "focus_beam", focusCone);
-	obs_data_set_string(data, "focus_style", focusStyleToString(focusStyle).toUtf8().constData());
+	obs_data_set_int(data, "focus_radius", focus.radius);
+	obs_data_set_int(data, "focus_idle_radius", focus.idleRadius);
+	obs_data_set_int(data, "focus_beam", focus.cone);
+	obs_data_set_string(data, "focus_style", focusStyleToString(focus.style).toUtf8().constData());
 	obs_data_set_string(data, "cam_source", camSourceName.toUtf8().constData());
 	obs_data_set_string(data, "manual_zoom_in_hotkey", manualZoomInSequence.toUtf8().constData());
 	{

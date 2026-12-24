@@ -2039,14 +2039,14 @@ void ZoominatorDialog::loadFromController()
 
 		editHotkey->setKeySequence(QKeySequence(c.hotkeySequence));
 
-		chkFocus->setChecked(c.focusEnabled);
-		chkFocusWhenNotZoomed->setChecked(c.showFocusWhenNotZoomed);
-		spFocusDim->setValue(c.focusDimPct);
-		spFocusIdleRadius->setValue(c.focusIdleRadius);
-		spFocusRadius->setValue(c.focusRadius);
-		spFocusCone->setValue(c.focusCone);
-		spFocusBlur->setValue(c.focusBlurPx);
-		const int styleIdx = cmbFocusStyle->findData(ZoominatorController::focusStyleToString(c.focusStyle));
+		chkFocus->setChecked(c.focus.enabled);
+		chkFocusWhenNotZoomed->setChecked(c.focus.showWhenNotZoomed);
+		spFocusDim->setValue(c.focus.dimPct);
+		spFocusIdleRadius->setValue(c.focus.idleRadius);
+		spFocusRadius->setValue(c.focus.radius);
+		spFocusCone->setValue(c.focus.cone);
+		spFocusBlur->setValue(c.focus.blurPx);
+		const int styleIdx = cmbFocusStyle->findData(ZoominatorController::focusStyleToString(c.focus.style));
 		cmbFocusStyle->setCurrentIndex(styleIdx >= 0 ? styleIdx : 0);
 		if (syncFocusFieldsFn)
 			syncFocusFieldsFn();
@@ -2279,15 +2279,15 @@ void ZoominatorDialog::applyToController()
 	c.wheelZoomOutStep = spWheelStep->value();
 	c.wheelZoomMaximum = spWheelMax->value();
 	c.wheelZoomExit = spWheelExit->value();
-	c.focusEnabled = chkFocus->isChecked();
-	c.showFocusWhenNotZoomed = chkFocusWhenNotZoomed->isChecked();
-	c.focusDimPct = spFocusDim->value();
-	c.focusBlurPx = spFocusBlur->value();
-	c.focusStyle = ZoominatorController::focusStyleFromString(cmbFocusStyle->currentData().toString());
-	c.focusIdleRadius = spFocusIdleRadius->value();
-	c.focusCone = spFocusCone->value();
-	c.focusRadius = spFocusRadius->value();
-	c.focusSoftness = ZoominatorController::beamSoftnessForCone(c.focusCone, c.focusRadius);
+	c.focus.enabled = chkFocus->isChecked();
+	c.focus.showWhenNotZoomed = chkFocusWhenNotZoomed->isChecked();
+	c.focus.dimPct = spFocusDim->value();
+	c.focus.blurPx = spFocusBlur->value();
+	c.focus.style = ZoominatorController::focusStyleFromString(cmbFocusStyle->currentData().toString());
+	c.focus.idleRadius = spFocusIdleRadius->value();
+	c.focus.cone = spFocusCone->value();
+	c.focus.radius = spFocusRadius->value();
+	c.focus.softness = ZoominatorController::beamSoftnessForCone(c.focus.cone, c.focus.radius);
 	c.autoOnClick = chkAutoClick->isChecked();
 	c.autoOnTyping = chkAutoTyping->isChecked();
 	c.caretFollow = chkCaretFollow->isChecked();
