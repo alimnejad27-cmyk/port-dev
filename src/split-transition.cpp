@@ -12,6 +12,7 @@
 #include <QString>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <mutex>
 
@@ -38,6 +39,16 @@ constexpr Key kKeys[] = {
 	{2.33f, 0.190f}, {2.46f, 0.224f}, {2.53f, 0.288f}, {2.60f, 0.416f}, {2.66f, 0.649f}, {2.73f, 1.000f},
 };
 constexpr float kLength = 2.73f;
+
+/* The sound effects: a whoosh as the halves come in, a soft hit as they meet, a whoosh as they leave. */
+constexpr int kSounds = 3;
+constexpr const char *kSoundFiles[kSounds] = {"sounds/split_close.wav", "sounds/split_hit.wav",
+					      "sounds/split_open.wav"};
+/* Output channels that carry them into the recording (the zoom sounds use 58 to 61). */
+constexpr uint32_t kSoundChannel[kSounds] = {55, 56, 57};
+/* When the hit and the opening sound start, in seconds of the reference timing. */
+constexpr float kHitAt = 0.90f;
+constexpr float kOpenAt = 1.78f;
 
 float offsetAt(float seconds)
 {
@@ -76,6 +87,9 @@ struct Data {
 	double lineShift = 0.0; /* how far the dividing line sits from the middle of the canvas, in pixels */
 	bool dirty = true;      /* the pictures changed and the textures must be uploaded again */
 	gs_texture_t *texLeft = nullptr, *texRight = nullptr;
+
+	obs_source_t *sound[kSounds] = {}; /* private media sources, null when silent */
+	std::atomic<int> stage{0};         /* 1: hit still to play, 2: opening sound still to play */
 };
 
 QColor fromObs(long long abgr)
@@ -186,6 +200,102 @@ void buildImages(Data *d, int w, int h)
 	d->dirty = true;
 }
 
+void releaseSounds(Data *d)
+{
+	for (int i = 0; i < kSounds; ++i) {
+		obs_source_t *old = nullptr;
+		{
+			std::lock_guard<std::mutex> lock(d->mutex);
+			std::swap(old, d->sound[i]);
+		}
+		if (!old)
+			continue;
+		obs_source_t *onChannel = obs_get_output_source(kSoundChannel[i]);
+		if (onChannel == old)
+			obs_set_output_source(kSoundChannel[i], nullptr);
+		obs_source_release(onChannel);
+		obs_source_release(old);
+	}
+}
+
+obs_source_t *makeSound(const char *file, float volume)
+{
+	obs_data_t *s = obs_data_create();
+	obs_data_set_bool(s, "is_local_file", true);
+	obs_data_set_string(s, "local_file", file);
+	obs_data_set_bool(s, "looping", false);
+	obs_data_set_bool(s, "close_when_inactive", false);
+	obs_data_set_bool(s, "restart_on_activate", false);
+	obs_data_set_bool(s, "hw_decode", false);
+	obs_data_set_bool(s, "clear_on_media_end", false);
+	obs_source_t *source = obs_source_create_private("ffmpeg_source", "Zoominator Split sound", s);
+	obs_data_release(s);
+	if (source)
+		obs_source_set_volume(source, volume);
+	return source;
+}
+
+/* A file the user picked replaces all three sounds and plays once, from the start. */
+void loadSounds(Data *d, obs_data_t *settings)
+{
+	releaseSounds(d);
+	if (!obs_data_get_bool(settings, "sound_on"))
+		return;
+	const float volume = (float)obs_data_get_int(settings, "sound_volume") / 100.0f;
+	const char *own = obs_data_get_string(settings, "sound_file");
+	obs_source_t *made[kSounds] = {};
+	if (own && *own) {
+		made[0] = makeSound(own, volume);
+	} else {
+		for (int i = 0; i < kSounds; ++i) {
+			char *path = obs_module_file(kSoundFiles[i]);
+			if (path)
+				made[i] = makeSound(path, volume);
+			bfree(path);
+		}
+	}
+	std::lock_guard<std::mutex> lock(d->mutex);
+	for (int i = 0; i < kSounds; ++i)
+		d->sound[i] = made[i];
+}
+
+void restartSound(Data *d, int i)
+{
+	std::lock_guard<std::mutex> lock(d->mutex);
+	if (d->sound[i])
+		obs_source_media_restart(d->sound[i]);
+}
+
+struct StartTask {
+	obs_source_t *sound[kSounds];
+};
+
+/* Puts this transition's sounds on the output channels and plays the first one (UI thread). */
+void startSounds(void *param)
+{
+	auto *task = static_cast<StartTask *>(param);
+	for (int i = 0; i < kSounds; ++i) {
+		obs_set_output_source(kSoundChannel[i], task->sound[i]);
+		if (i == 0 && task->sound[i])
+			obs_source_media_restart(task->sound[i]);
+		obs_source_release(task->sound[i]);
+	}
+	delete task;
+}
+
+void transitionStart(void *data)
+{
+	auto *d = static_cast<Data *>(data);
+	auto *task = new StartTask();
+	{
+		std::lock_guard<std::mutex> lock(d->mutex);
+		for (int i = 0; i < kSounds; ++i)
+			task->sound[i] = obs_source_get_ref(d->sound[i]);
+	}
+	d->stage = 1;
+	obs_queue_task(OBS_TASK_UI, startSounds, task, false);
+}
+
 const char *getName(void *)
 {
 	return obs_module_text("Split.Name");
@@ -212,6 +322,8 @@ void update(void *data, obs_data_t *settings)
 	}
 
 	obs_transition_enable_fixed(d->context, true, (uint32_t)obs_data_get_int(settings, "duration_ms"));
+
+	loadSounds(d, settings);
 
 	obs_video_info ovi = {};
 	const bool haveVideo = obs_get_video_info(&ovi);
@@ -261,6 +373,7 @@ void *create(obs_data_t *settings, obs_source_t *source)
 void destroy(void *data)
 {
 	auto *d = static_cast<Data *>(data);
+	releaseSounds(d);
 	obs_enter_graphics();
 	gs_texture_destroy(d->texLeft);
 	gs_texture_destroy(d->texRight);
@@ -298,6 +411,13 @@ void draw(void *data, gs_texture_t *a, gs_texture_t *b, float t, uint32_t cx, ui
 		return;
 
 	const float seconds = t * kLength;
+	/* Each plays once, even when the transition is drawn twice a frame (preview and program). */
+	int expected = 1;
+	if (seconds >= kHitAt && d->stage.compare_exchange_strong(expected, 2))
+		restartSound(d, 1);
+	expected = 2;
+	if (seconds >= kOpenAt && d->stage.compare_exchange_strong(expected, 0))
+		restartSound(d, 2);
 	const float off = offsetAt(seconds);
 	/* A half that is fully open has moved this share of the canvas width. */
 	const float travel = 0.5f + (float)((kSlant * cy / 2.0 + std::fabs(lineShift)) / cx);
@@ -361,6 +481,9 @@ void defaults(obs_data_t *settings)
 	obs_data_set_default_string(settings, "font_file", "");
 	obs_data_set_default_int(settings, "text_scale", 100);
 	obs_data_set_default_int(settings, "duration_ms", 2730);
+	obs_data_set_default_bool(settings, "sound_on", true);
+	obs_data_set_default_int(settings, "sound_volume", 70);
+	obs_data_set_default_string(settings, "sound_file", "");
 }
 
 obs_properties_t *properties(void *)
@@ -380,6 +503,10 @@ obs_properties_t *properties(void *)
 				"Fonts (*.ttf *.otf)", nullptr);
 	obs_properties_add_int_slider(props, "text_scale", obs_module_text("Split.TextScale"), 50, 140, 1);
 	obs_properties_add_int_slider(props, "duration_ms", obs_module_text("Split.Duration"), 1000, 6000, 10);
+	obs_properties_add_bool(props, "sound_on", obs_module_text("Split.SoundOn"));
+	obs_properties_add_int_slider(props, "sound_volume", obs_module_text("Split.SoundVolume"), 0, 100, 1);
+	obs_properties_add_path(props, "sound_file", obs_module_text("Split.SoundFile"), OBS_PATH_FILE,
+				"Audio (*.wav *.mp3 *.ogg *.m4a *.flac)", nullptr);
 	return props;
 }
 
@@ -399,6 +526,7 @@ void registerTransition()
 	info.video_render = videoRender;
 	info.audio_render = audioRender;
 	info.video_get_color_space = colorSpace;
+	info.transition_start = transitionStart;
 	obs_register_source(&info);
 }
 
