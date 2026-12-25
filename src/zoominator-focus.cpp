@@ -452,7 +452,7 @@ void ZoominatorController::updateIdleBlur(bool on, bool cursorOk, float sx, floa
 		const float cxSrc = (sx - o.effectivePos.x) / osx + (float)o.crop.left;
 		const float cySrc = (sy - o.effectivePos.y) / osy + (float)o.crop.top;
 		const float shown = std::max(0.0001f, (osx + osy) * 0.5f);
-		const float blurSrc = std::min(12.0f, (float)focus.blurPx / shown);
+		const float blurSrc = focus.blurRadius();
 		const double idleS = focusIdleScale();
 		zoominator_blur::setParams(b.filter, cxSrc, cySrc, (float)coneRadius(focus.idleRadius) / shown,
 					   (float)(coneSoftness() * idleS) / shown, blurSrc, 1.0f);
@@ -553,7 +553,7 @@ void ZoominatorController::attachBlurFilters()
 				zoominator_blur::setParams(filter, cxSrc, cySrc,
 							   (float)coneRadius(focus.idleRadius) / shown,
 							   (float)(coneSoftness() * focusIdleScale()) / shown,
-							   std::min(12.0f, (float)focus.blurPx / shown), 1.0f);
+							   focus.blurRadius(), 1.0f);
 			}
 		}
 		/* Published last, with its first values already set. */

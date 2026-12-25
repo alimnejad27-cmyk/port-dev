@@ -1268,9 +1268,9 @@ void ZoominatorDialog::buildFocusSection(QWidget *page, QVBoxLayout *lay)
 	cmbFocusStyle->setToolTip(T("Dialog.FocusStyleTooltip"));
 
 	spFocusBlur = new QSpinBox(page);
-	spFocusBlur->setRange(0, 60);
-	spFocusBlur->setSingleStep(2);
-	spFocusBlur->setSuffix(T("Unit.Pixels"));
+	spFocusBlur->setRange(0, 100);
+	spFocusBlur->setSingleStep(5);
+	spFocusBlur->setSuffix(QStringLiteral(" %"));
 	spFocusBlur->setToolTip(T("Dialog.FocusBlurTooltip"));
 
 	auto *styleRow = new QHBoxLayout;
@@ -2108,7 +2108,7 @@ void ZoominatorDialog::loadFromController()
 		spFocusIdleRadius->setValue(c.focus.idleRadius);
 		spFocusRadius->setValue(c.focus.radius);
 		spFocusCone->setValue(c.focus.cone);
-		spFocusBlur->setValue(c.focus.blurPx);
+		spFocusBlur->setValue(c.focus.blurPct);
 		const int styleIdx = cmbFocusStyle->findData(ZoominatorController::focusStyleToString(c.focus.style));
 		cmbFocusStyle->setCurrentIndex(styleIdx >= 0 ? styleIdx : 0);
 		if (syncFocusFieldsFn)
@@ -2345,7 +2345,7 @@ void ZoominatorDialog::applyToController()
 	c.focus.enabled = chkFocus->isChecked();
 	c.focus.showWhenNotZoomed = chkFocusWhenNotZoomed->isChecked();
 	c.focus.dimPct = spFocusDim->value();
-	c.focus.blurPx = spFocusBlur->value();
+	c.focus.blurPct = spFocusBlur->value();
 	c.focus.style = ZoominatorController::focusStyleFromString(cmbFocusStyle->currentData().toString());
 	c.focus.idleRadius = spFocusIdleRadius->value();
 	c.focus.cone = spFocusCone->value();

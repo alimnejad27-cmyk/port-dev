@@ -309,7 +309,7 @@ void ZoominatorController::applyItemTransforms(const ViewTransform &tf, const Cu
 			const float cxSrc = (mx - state.orig.effectivePos.x) / osx + (float)state.orig.crop.left;
 			const float cySrc = (my - state.orig.effectivePos.y) / osy + (float)state.orig.crop.top;
 			const float shown = std::max(0.0001f, (osx + osy) * 0.5f * (float)z);
-			const float blurSrc = std::min(12.0f, (float)focus.blurPx / shown);
+			const float blurSrc = focus.blurRadius();
 			const bool on = focus.enabled && mapped && snapInside;
 			if (focus.showWhenNotZoomed) {
 				/* Stays fully on and only the radius eases between the two sizes. */
