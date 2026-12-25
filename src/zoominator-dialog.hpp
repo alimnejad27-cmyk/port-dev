@@ -54,6 +54,7 @@ private:
 	void buildLookTab();
 	void buildRecordTab();
 	void buildReelsTab(); /* zoominator-reels-tab.cpp */
+	void buildKeysTab();  /* zoominator-shortcuts-tab.cpp */
 	void buildTargetSection(QWidget *page, QVBoxLayout *lay);
 	void buildTriggerSection(QWidget *page, QVBoxLayout *lay);
 	void buildZoomSection(QWidget *page, QVBoxLayout *lay);

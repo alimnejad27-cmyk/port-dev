@@ -107,6 +107,7 @@ target_sources(
     src/zoominator-dialog.cpp
     src/zoominator-dialog.hpp
     src/zoominator-reels-tab.cpp
+    src/zoominator-shortcuts-tab.cpp
 )
 
 set_target_properties_plugin(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME ${_name})
