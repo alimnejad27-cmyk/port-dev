@@ -50,6 +50,8 @@ constexpr uint32_t kSoundChannel[kSounds] = {55, 56, 57};
 /* When the hit and the opening sound start, in seconds of the reference timing. */
 constexpr float kHitAt = 0.90f;
 constexpr float kOpenAt = 1.78f;
+/* When the halves are seen to meet: the flash and the jolt start here. */
+constexpr float kImpactAt = 0.92f;
 
 float offsetAt(float seconds)
 {
@@ -88,6 +90,11 @@ struct Data {
 	gs_effect_t *effect = nullptr;
 	gs_eparam_t *pA = nullptr, *pB = nullptr, *pLeft = nullptr, *pRight = nullptr;
 	gs_eparam_t *pShowB = nullptr, *pShift = nullptr, *pBlur = nullptr;
+	gs_eparam_t *pLineCenter = nullptr, *pLineLean = nullptr, *pGlowColor = nullptr, *pGlow = nullptr;
+	gs_eparam_t *pShade = nullptr, *pFlash = nullptr, *pPunch = nullptr;
+
+	std::atomic<bool> glowOn{true}, impactOn{true}, shadowOn{true};
+	std::atomic<uint32_t> glowColor{0xFF29A6EB};
 
 	std::mutex mutex; /* guards everything below */
 	Style style;
@@ -337,6 +344,11 @@ void update(void *data, obs_data_t *settings)
 
 	loadSounds(d, settings);
 
+	d->glowOn = obs_data_get_bool(settings, "glow_on");
+	d->impactOn = obs_data_get_bool(settings, "impact_on");
+	d->shadowOn = obs_data_get_bool(settings, "shadow_on");
+	d->glowColor = (uint32_t)obs_data_get_int(settings, "glow_color") | 0xFF000000u;
+
 	obs_video_info ovi = {};
 	const bool haveVideo = obs_get_video_info(&ovi);
 
@@ -382,6 +394,13 @@ void *create(obs_data_t *settings, obs_source_t *source)
 	d->pShowB = gs_effect_get_param_by_name(effect, "show_b");
 	d->pShift = gs_effect_get_param_by_name(effect, "shift");
 	d->pBlur = gs_effect_get_param_by_name(effect, "blur");
+	d->pLineCenter = gs_effect_get_param_by_name(effect, "line_center");
+	d->pLineLean = gs_effect_get_param_by_name(effect, "line_lean");
+	d->pGlowColor = gs_effect_get_param_by_name(effect, "glow_color");
+	d->pGlow = gs_effect_get_param_by_name(effect, "glow");
+	d->pShade = gs_effect_get_param_by_name(effect, "shade");
+	d->pFlash = gs_effect_get_param_by_name(effect, "flash");
+	d->pPunch = gs_effect_get_param_by_name(effect, "punch");
 	update(d, settings);
 	return d;
 }
@@ -450,6 +469,21 @@ void renderHalves(Data *d, gs_texture_t *a, gs_texture_t *b, float t, uint32_t c
 	}
 	gs_effect_set_texture_srgb(d->pLeft, d->texLeft);
 	gs_effect_set_texture_srgb(d->pRight, d->texRight);
+	/* Edge light: strong while the edges move, calmer while closed, and nothing while they are off screen. */
+	const float open = off * travel;
+	const float onScreen = std::clamp((travel - open) / 0.15f, 0.0f, 1.0f);
+	const float since = seconds - kImpactAt;
+	const float hit = d->impactOn && since >= 0.0f ? std::exp(-since / 0.10f) : 0.0f;
+	const float light = d->glowOn ? onScreen * std::min(1.0f, (off > 0.001f ? 0.9f : 0.5f) + 0.5f * hit) : 0.0f;
+	vec4 glowColor;
+	vec4_from_rgba_srgb(&glowColor, d->glowColor.load());
+	gs_effect_set_float(d->pLineCenter, (float)(0.5 + lineShift / cx));
+	gs_effect_set_float(d->pLineLean, (float)(kSlant * cy / 2.0 / cx));
+	gs_effect_set_vec4(d->pGlowColor, &glowColor);
+	gs_effect_set_float(d->pGlow, light);
+	gs_effect_set_float(d->pShade, d->shadowOn ? 0.7f * onScreen : 0.0f);
+	gs_effect_set_float(d->pFlash, 0.12f * hit);
+	gs_effect_set_float(d->pPunch, 0.035f * hit);
 	/* The scene changes while the screen is completely covered. */
 	gs_effect_set_float(d->pShowB, t >= 0.5f ? 1.0f : 0.0f);
 	gs_effect_set_float(d->pShift, off * travel);
@@ -520,6 +554,10 @@ void defaults(obs_data_t *settings)
 	obs_data_set_default_string(settings, "font_file", "");
 	obs_data_set_default_int(settings, "text_scale", 100);
 	obs_data_set_default_int(settings, "duration_ms", 2730);
+	obs_data_set_default_bool(settings, "glow_on", true);
+	obs_data_set_default_int(settings, "glow_color", 0xFF29A6EB);
+	obs_data_set_default_bool(settings, "impact_on", true);
+	obs_data_set_default_bool(settings, "shadow_on", true);
 	obs_data_set_default_bool(settings, "sound_on", true);
 	obs_data_set_default_int(settings, "sound_volume", 70);
 	obs_data_set_default_string(settings, "sound_file", "");
@@ -542,6 +580,10 @@ obs_properties_t *properties(void *)
 				"Fonts (*.ttf *.otf)", nullptr);
 	obs_properties_add_int_slider(props, "text_scale", obs_module_text("Split.TextScale"), 50, 140, 1);
 	obs_properties_add_int_slider(props, "duration_ms", obs_module_text("Split.Duration"), 1000, 6000, 10);
+	obs_properties_add_bool(props, "glow_on", obs_module_text("Split.GlowOn"));
+	obs_properties_add_color(props, "glow_color", obs_module_text("Split.GlowColor"));
+	obs_properties_add_bool(props, "impact_on", obs_module_text("Split.ImpactOn"));
+	obs_properties_add_bool(props, "shadow_on", obs_module_text("Split.ShadowOn"));
 	obs_properties_add_bool(props, "sound_on", obs_module_text("Split.SoundOn"));
 	obs_properties_add_int_slider(props, "sound_volume", obs_module_text("Split.SoundVolume"), 0, 100, 1);
 	obs_properties_add_path(props, "sound_file", obs_module_text("Split.SoundFile"), OBS_PATH_FILE,
