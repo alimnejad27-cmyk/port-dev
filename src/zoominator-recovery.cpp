@@ -195,6 +195,29 @@ void ZoominatorController::requestRecoveryRestore()
 	restoreRecoveryIfNeeded();
 }
 
+/* The Light Sweep filter no longer exists, but scenes saved with it keep an empty placeholder in its place. That
+ * placeholder reports no size, so a filter after it (the focus blur) draws nothing. */
+static bool remove_light_sweep(void *, obs_source_t *source)
+{
+	std::vector<obs_source_t *> stale;
+	obs_source_enum_filters(
+		source,
+		[](obs_source_t *, obs_source_t *filter, void *param) {
+			const char *id = obs_source_get_id(filter);
+			if (id && strcmp(id, "zoominator_light_sweep") == 0)
+				static_cast<std::vector<obs_source_t *> *>(param)->push_back(
+					obs_source_get_ref(filter));
+		},
+		&stale);
+	for (obs_source_t *filter : stale) {
+		blog(LOG_INFO, "[Zoominator] Removing the old Light Sweep filter from '%s'",
+		     obs_source_get_name(source));
+		obs_source_filter_remove(source, filter);
+		obs_source_release(filter);
+	}
+	return true;
+}
+
 void ZoominatorController::frontendEventCallback(enum obs_frontend_event event, void *data)
 {
 	auto *ctl = static_cast<ZoominatorController *>(data);
@@ -205,6 +228,11 @@ void ZoominatorController::frontendEventCallback(enum obs_frontend_event event, 
 	if (event == OBS_FRONTEND_EVENT_SCRIPTING_SHUTDOWN) {
 		ctl->shutdown();
 		return;
+	}
+
+	if (event == OBS_FRONTEND_EVENT_FINISHED_LOADING || event == OBS_FRONTEND_EVENT_SCENE_COLLECTION_CHANGED) {
+		obs_enum_sources(remove_light_sweep, nullptr);
+		obs_enum_scenes(remove_light_sweep, nullptr);
 	}
 
 	if (event == OBS_FRONTEND_EVENT_SCENE_CHANGED)
