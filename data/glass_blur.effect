@@ -1,0 +1,64 @@
+// The strong blur behind the glass: the picture is shrunk (Box) and then smoothed along x and y (Gauss).
+
+uniform float4x4 ViewProj;
+uniform texture2d image;
+uniform float2 offset; // Box: the size of one source pixel. Gauss: one step along the axis.
+
+sampler_state clamp_sampler {
+	Filter   = Linear;
+	AddressU = Clamp;
+	AddressV = Clamp;
+};
+
+struct VertData {
+	float4 pos : POSITION;
+	float2 uv  : TEXCOORD0;
+};
+
+VertData VSDefault(VertData vert_in)
+{
+	VertData vert_out;
+	vert_out.pos = mul(float4(vert_in.pos.xyz, 1.0), ViewProj);
+	vert_out.uv = vert_in.uv;
+	return vert_out;
+}
+
+// Four bilinear samples, each the middle of 2x2 pixels: the average of 4x4.
+float4 PSBox(VertData vert_in) : TARGET
+{
+	float2 uv = vert_in.uv;
+	float4 c = image.Sample(clamp_sampler, uv + offset * float2(-1.0, -1.0)) +
+		   image.Sample(clamp_sampler, uv + offset * float2(1.0, -1.0)) +
+		   image.Sample(clamp_sampler, uv + offset * float2(-1.0, 1.0)) +
+		   image.Sample(clamp_sampler, uv + offset * float2(1.0, 1.0));
+	return c * 0.25;
+}
+
+float4 PSGauss(VertData vert_in) : TARGET
+{
+	float2 uv = vert_in.uv;
+	float4 c = image.Sample(clamp_sampler, uv) * 0.227027;
+	c += (image.Sample(clamp_sampler, uv + offset * 1.384615) + image.Sample(clamp_sampler, uv - offset * 1.384615)) *
+	     0.316216;
+	c += (image.Sample(clamp_sampler, uv + offset * 3.230769) + image.Sample(clamp_sampler, uv - offset * 3.230769)) *
+	     0.070270;
+	return c;
+}
+
+technique Box
+{
+	pass
+	{
+		vertex_shader = VSDefault(vert_in);
+		pixel_shader  = PSBox(vert_in);
+	}
+}
+
+technique Gauss
+{
+	pass
+	{
+		vertex_shader = VSDefault(vert_in);
+		pixel_shader  = PSGauss(vert_in);
+	}
+}

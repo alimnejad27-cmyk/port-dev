@@ -1,21 +1,28 @@
-// Zoominator split transition: two pictures (the left and right half, each with its word) slide over the scene
-// change. "shift" is how far each half has moved out, as a share of the canvas width; "blur" is the length of the
+// Zoominator split transition: two panes of frosted glass, each with its word, slide over the scene change.
+// "shift" is how far each half has moved out, as a share of the canvas width; "blur" is the length of the
 // horizontal motion blur in the same unit.
 
 uniform float4x4 ViewProj;
 uniform texture2d tex_a;
 uniform texture2d tex_b;
-uniform texture2d tex_left;
+uniform texture2d tex_blur; // a blurred copy of what is behind the glass
+uniform texture2d tex_left; // the words, each on a transparent canvas
 uniform texture2d tex_right;
-uniform float show_b; // 0 = the old scene behind the halves, 1 = the new one
+uniform float has_blur; // 0 when the picture behind cannot be read: the glass is then nearly opaque
+uniform float show_b;   // 0 = the old scene behind the halves, 1 = the new one
 uniform float shift;
 uniform float blur;
+uniform float time;   // seconds since the start
+uniform float aspect; // height / width of the canvas
+uniform float pixel;  // one canvas pixel, as a share of the width
+uniform float2 word_rise;  // right, left: how far below its place, as a share of the height
+uniform float2 word_alpha; // right, left
 
 // Decorations. The dividing line is at line_center +- line_lean (top/bottom), as shares of the canvas width.
 uniform float line_center;
 uniform float line_lean;
-uniform float4 glow_color; // linear
-uniform float glow;        // opacity of the thin line along the edges, 0 = none
+uniform float4 glow_color; // the accent colour, linear
+uniform float glow;        // opacity of the light along the edges, 0 = none
 uniform float shade;       // strength of the shadow the halves cast into the gap, 0 = none
 uniform float punch;       // the halves jump this much larger when they meet
 
@@ -38,52 +45,135 @@ VertData VSDefault(VertData vert_in)
 	return vert_out;
 }
 
-// The moving halves over "scene" (premultiplied).
-float4 Moving(float2 uv, float4 scene)
+// Colours are mixed as they look (gamma), and turned linear only for the output.
+float3 ToGamma(float3 c)
 {
-	// Average positions along the movement, colour weighted by coverage and the middle weighted most, so that the
-	// streak fades out softly instead of ending in a hard copy.
-	float4 left = float4(0.0, 0.0, 0.0, 0.0);
-	float4 right = float4(0.0, 0.0, 0.0, 0.0);
-	for (int i = 0; i < 32; i++) {
-		float at = (float(i) + 0.5) / 32.0 - 0.5;
-		float w = 1.0 - abs(at) * 2.0; // the 32 weights add up to 16
-		float d = shift + blur * at;
-		float lx = uv.x + d;
-		float rx = uv.x - d;
-		// No branches: a position outside the picture simply counts as empty.
-		float4 l = tex_left.Sample(tex_sampler, float2(lx, uv.y));
-		float4 r = tex_right.Sample(tex_sampler, float2(rx, uv.y));
-		float la = l.a * step(0.0, lx) * step(lx, 1.0) * w;
-		float ra = r.a * step(0.0, rx) * step(rx, 1.0) * w;
-		left += float4(l.rgb * la, la);
-		right += float4(r.rgb * ra, ra);
-	}
-	left /= 16.0;
-	right /= 16.0;
-
-	float3 col = scene.rgb * (1.0 - left.a) + left.rgb;
-	col = col * (1.0 - right.a) + right.rgb;
-	float alpha = scene.a * (1.0 - left.a) + left.a;
-	alpha = alpha * (1.0 - right.a) + right.a;
-	return float4(col, alpha);
+	return pow(max(c, float3(0.0, 0.0, 0.0)), float3(1.0 / 2.2, 1.0 / 2.2, 1.0 / 2.2));
 }
 
-// While the halves stand still there is nothing to blur: one sample of each is enough.
-float4 Still(float2 uv, float4 scene)
+float3 ToLinear(float3 c)
 {
-	float lx = uv.x + shift;
-	float rx = uv.x - shift;
-	float4 l = tex_left.Sample(tex_sampler, float2(lx, uv.y));
-	float4 r = tex_right.Sample(tex_sampler, float2(rx, uv.y));
-	float la = l.a * step(0.0, lx) * step(lx, 1.0);
-	float ra = r.a * step(0.0, rx) * step(rx, 1.0);
+	return pow(max(c, float3(0.0, 0.0, 0.0)), float3(2.2, 2.2, 2.2));
+}
 
-	float3 col = scene.rgb * (1.0 - la) + l.rgb * la;
-	col = col * (1.0 - ra) + r.rgb * ra;
-	float alpha = scene.a * (1.0 - la) + la;
-	alpha = alpha * (1.0 - ra) + ra;
-	return float4(col, alpha);
+float3 Screen(float3 a, float3 b)
+{
+	return float3(1.0, 1.0, 1.0) - (float3(1.0, 1.0, 1.0) - a) * (float3(1.0, 1.0, 1.0) - b);
+}
+
+// A soft coloured light; position and radius in shares of the canvas width.
+float Blob(float2 uv, float2 at, float radius)
+{
+	float2 d = float2(uv.x - at.x, (uv.y - at.y) * aspect) / radius;
+	return exp(-2.4 * dot(d, d));
+}
+
+float3 Lights(float2 uv)
+{
+	float3 a = ToGamma(glow_color.rgb) * Blob(uv, float2(0.75 + 0.12 * sin(time * 0.9), 0.30 + 0.08 * cos(time * 1.17)), 0.55);
+	float3 b = float3(0.27, 0.43, 1.0) * Blob(uv, float2(0.20 + 0.12 * sin(time * 0.7 + 2.0), 0.68 + 0.08 * cos(time * 0.91 + 2.0)), 0.65);
+	float3 c = float3(1.0, 0.31, 0.51) * Blob(uv, float2(0.80 + 0.12 * sin(time * 1.1 + 4.0), 0.88 + 0.08 * cos(time * 1.43 + 4.0)), 0.42);
+	return Screen(Screen(a * 0.52, b * 0.52), c * 0.52);
+}
+
+// The colour of the glass at a place on the screen, linear.
+float3 Glass(float2 uv)
+{
+	float3 night = float3(0.035, 0.040, 0.078);
+	float3 behind = has_blur > 0.5 ? ToGamma(tex_blur.Sample(tex_sampler, uv).rgb) : night;
+	float3 c = lerp(behind, night, 0.74);
+	c = Screen(c, Lights(uv));
+	c = Screen(c, float3(0.06, 0.06, 0.07) * (1.0 - uv.y)); // light from above
+	// A little grain keeps the soft colours from banding in the recording.
+	float grain = frac(sin(dot(uv, float2(12.9898, 78.233))) * 43758.5453);
+	c += (grain - 0.5) * 0.016;
+	return ToLinear(saturate(c));
+}
+
+float LineAt(float y)
+{
+	return line_center + line_lean * (1.0 - 2.0 * y);
+}
+
+// How much of this pixel the two panes cover; a moving edge is smeared over the distance it travels.
+float Covered(float2 p)
+{
+	float line_x = LineAt(p.y);
+	float soft = pixel * 1.5 + blur * 0.6;
+	float left = saturate((line_x - shift - p.x) / soft + 0.5);
+	float right = saturate((p.x - line_x - shift) / soft + 0.5);
+	return saturate(left + right);
+}
+
+// The shadow the two edges cast on what is seen between them.
+float ShadowAt(float2 p)
+{
+	float line_x = LineAt(p.y);
+	float from_left = p.x - (line_x - shift);
+	float from_right = (line_x + shift) - p.x;
+	return shade * saturate(exp(-max(from_left, 0.0) / 0.045) + exp(-max(from_right, 0.0) / 0.045));
+}
+
+// Light flowing along an edge: accent, white, blue, white.
+float3 Flow(float k)
+{
+	float3 accent = ToGamma(glow_color.rgb);
+	float3 white = float3(1.0, 1.0, 1.0);
+	float3 blue = float3(0.27, 0.43, 1.0);
+	float s = frac(k) * 4.0;
+	if (s < 1.0)
+		return lerp(accent, white, s);
+	if (s < 2.0)
+		return lerp(white, blue, s - 1.0);
+	if (s < 3.0)
+		return lerp(blue, white, s - 2.0);
+	return lerp(white, accent, s - 3.0);
+}
+
+// One edge: a fine line with a halo, over "col" (premultiplied, linear).
+float4 Edge(float2 p, float4 col, float edge_x, float phase)
+{
+	float d = abs(p.x - edge_x);
+	float reach = 0.0014 + blur * 0.25;
+	float core = saturate((reach + 0.0010 - d) / reach) * sqrt(0.0014 / reach);
+	float halo = exp(-d / 0.010) * 0.45;
+	float a = glow * saturate(core + halo);
+	float3 c = ToLinear(Flow(p.y + time * 0.55 + phase));
+	return float4(col.rgb * (1.0 - a) + c * a, col.a * (1.0 - a) + a);
+}
+
+float4 Lit(float2 p, float4 col)
+{
+	float line_x = LineAt(p.y);
+	col = Edge(p, col, line_x - shift, 0.0);
+	return Edge(p, col, line_x + shift, 0.5);
+}
+
+// The words ride on their panes, "moving" picks up the motion blur.
+float4 Words(float2 p, float4 col, float moving)
+{
+	float4 right = float4(0.0, 0.0, 0.0, 0.0);
+	float4 left = float4(0.0, 0.0, 0.0, 0.0);
+	float total = 0.0;
+	int taps = moving > 0.5 ? 32 : 1;
+	for (int i = 0; i < taps; i++) {
+		float at = moving > 0.5 ? (float(i) + 0.5) / 32.0 - 0.5 : 0.0;
+		float w = 1.0 - abs(at) * 2.0;
+		float d = shift + blur * at;
+		float rx = p.x - d;
+		float lx = p.x + d;
+		float4 r = tex_right.Sample(tex_sampler, float2(rx, p.y - word_rise.x));
+		float4 l = tex_left.Sample(tex_sampler, float2(lx, p.y - word_rise.y));
+		float ra = r.a * step(0.0, rx) * step(rx, 1.0) * w;
+		float la = l.a * step(0.0, lx) * step(lx, 1.0) * w;
+		right += float4(r.rgb * ra, ra);
+		left += float4(l.rgb * la, la);
+		total += w;
+	}
+	right *= word_alpha.x / total;
+	left *= word_alpha.y / total;
+	col = col * (1.0 - right.a) + right;
+	return col * (1.0 - left.a) + left;
 }
 
 // The halves' coordinates, enlarged around the middle while they take the hit.
@@ -92,61 +182,46 @@ float2 Punched(float2 uv)
 	return (uv - float2(0.5, 0.5)) / (1.0 + punch) + float2(0.5, 0.5);
 }
 
-float LineAt(float y)
-{
-	return line_center + line_lean * (1.0 - 2.0 * y);
-}
-
-// The shadow the two edges cast on what is seen between them.
-float4 Shadowed(float2 p, float4 scene)
-{
-	float line_x = LineAt(p.y);
-	float from_left = p.x - (line_x - shift);
-	float from_right = (line_x + shift) - p.x;
-	float s = shade * saturate(exp(-max(from_left, 0.0) / 0.045) + exp(-max(from_right, 0.0) / 0.045));
-	return float4(scene.rgb * (1.0 - s), scene.a + (1.0 - scene.a) * s);
-}
-
-// A thin clean line in the chosen colour along both edges.
-float4 Lit(float2 p, float4 col)
-{
-	float line_x = LineAt(p.y);
-	float near_edge = min(abs(p.x - (line_x - shift)), abs(p.x - (line_x + shift)));
-	// While the edge moves, the line is smeared with it: wider and fainter.
-	float reach = 0.0018 + blur * 0.25;
-	float edge = glow * saturate((reach + 0.0018 - near_edge) / reach) * sqrt(0.0018 / reach);
-	return float4(col.rgb * (1.0 - edge) + glow_color.rgb * edge, col.a * (1.0 - edge) + edge);
-}
-
 // The transition: the old scene behind the halves, then the new one.
-float4 Scene(float2 uv)
+float4 Transition(float2 uv, float moving)
 {
-	return show_b > 0.5 ? tex_b.Sample(tex_sampler, uv) : tex_a.Sample(tex_sampler, uv);
+	float2 p = Punched(uv);
+	float4 scene = show_b > 0.5 ? tex_b.Sample(tex_sampler, uv) : tex_a.Sample(tex_sampler, uv);
+	float s = ShadowAt(p);
+	scene = float4(scene.rgb * (1.0 - s), scene.a + (1.0 - scene.a) * s);
+	float cover = Covered(p);
+	float4 col = lerp(scene, float4(Glass(uv), 1.0), cover);
+	return Words(p, Lit(p, col), moving);
+}
+
+// The overlay: nothing behind the halves, so only they and their light and shadow are written (premultiplied).
+float4 Overlaid(float2 uv, float moving)
+{
+	float2 p = Punched(uv);
+	float4 col = float4(0.0, 0.0, 0.0, ShadowAt(p));
+	float cover = Covered(p) * (has_blur > 0.5 ? 1.0 : 0.93);
+	col = col * (1.0 - cover) + float4(Glass(uv), 1.0) * cover;
+	return Words(p, Lit(p, col), moving);
 }
 
 float4 PSSplit(VertData vert_in) : TARGET
 {
-	float2 p = Punched(vert_in.uv);
-	return Lit(p, Moving(p, Shadowed(p, Scene(vert_in.uv))));
+	return Transition(vert_in.uv, 1.0);
 }
 
 float4 PSStill(VertData vert_in) : TARGET
 {
-	float2 p = Punched(vert_in.uv);
-	return Lit(p, Still(p, Shadowed(p, Scene(vert_in.uv))));
+	return Transition(vert_in.uv, 0.0);
 }
 
-// The overlay: nothing behind the halves, so only they and their light and shadow are written.
 float4 PSOverlay(VertData vert_in) : TARGET
 {
-	float2 p = Punched(vert_in.uv);
-	return Lit(p, Moving(p, Shadowed(p, float4(0.0, 0.0, 0.0, 0.0))));
+	return Overlaid(vert_in.uv, 1.0);
 }
 
 float4 PSOverlayStill(VertData vert_in) : TARGET
 {
-	float2 p = Punched(vert_in.uv);
-	return Lit(p, Still(p, Shadowed(p, float4(0.0, 0.0, 0.0, 0.0))));
+	return Overlaid(vert_in.uv, 0.0);
 }
 
 technique DrawStill

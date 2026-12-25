@@ -1,4 +1,5 @@
 #include "split-transition.hpp"
+#include "glass.hpp"
 
 #include <obs-module.h>
 
@@ -95,18 +96,15 @@ float offsetAt(float seconds)
 struct Style {
 	QString rightText;
 	QString leftText;
-	QColor rightBox;
 	QColor rightInk;
-	QColor leftBox;
 	QColor leftInk;
 	QString fontFile;
 	double textScale = 1.0;
 
 	bool operator==(const Style &o) const
 	{
-		return rightText == o.rightText && leftText == o.leftText && rightBox == o.rightBox &&
-		       rightInk == o.rightInk && leftBox == o.leftBox && leftInk == o.leftInk &&
-		       fontFile == o.fontFile && textScale == o.textScale;
+		return rightText == o.rightText && leftText == o.leftText && rightInk == o.rightInk &&
+		       leftInk == o.leftInk && fontFile == o.fontFile && textScale == o.textScale;
 	}
 };
 
@@ -117,6 +115,9 @@ struct Data {
 	gs_eparam_t *pShowB = nullptr, *pShift = nullptr, *pBlur = nullptr;
 	gs_eparam_t *pLineCenter = nullptr, *pLineLean = nullptr, *pGlowColor = nullptr, *pGlow = nullptr;
 	gs_eparam_t *pShade = nullptr, *pPunch = nullptr;
+	gs_eparam_t *pBlurred = nullptr, *pHasBlur = nullptr, *pTime = nullptr, *pAspect = nullptr, *pPixel = nullptr;
+	gs_eparam_t *pWordRise = nullptr, *pWordAlpha = nullptr;
+	zoominator_glass::Backdrop backdrop; /* graphics thread only */
 
 	std::atomic<bool> glowOn{true}, impactOn{true}, shadowOn{true};
 	std::atomic<uint32_t> glowColor{0xFF29A6EB};
@@ -164,27 +165,22 @@ double slantedEdge(const QPainterPath &path, double midY, int side)
 	return side * best;
 }
 
-/* One half as a canvas-sized picture: its coloured box with its word, the rest transparent. */
-QImage halfImage(int w, int h, double cx, bool right, const QColor &box, const QColor &ink, const QPainterPath &word)
+/* A word on its own canvas-sized, transparent picture, over a soft shadow that lifts it off the glass. */
+QImage wordImage(int w, int h, double size, const QColor &ink, const QPainterPath &word)
 {
-	const double lean = kSlant * h / 2.0;
-	QPolygonF shape;
-	if (right)
-		shape << QPointF(cx + lean, 0) << QPointF(w, 0) << QPointF(w, h) << QPointF(cx - lean, h);
-	else
-		/* One pixel past the line, so no gap shows where the halves meet. */
-		shape << QPointF(0, 0) << QPointF(cx + lean + 1, 0) << QPointF(cx - lean + 1, h) << QPointF(0, h);
-
 	QImage image(w, h, QImage::Format_ARGB32_Premultiplied);
 	image.fill(Qt::transparent);
 	QPainter p(&image);
 	p.setRenderHint(QPainter::Antialiasing);
+	p.save();
+	p.translate(0, size * 0.05);
+	p.setBrush(Qt::NoBrush);
+	for (int i = 1; i <= 4; ++i) {
+		p.setPen(QPen(QColor(0, 0, 0, 16), size * 0.035 * i, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+		p.drawPath(word);
+	}
+	p.restore();
 	p.setPen(Qt::NoPen);
-	p.setBrush(box);
-	p.drawPolygon(shape);
-	QPainterPath clip;
-	clip.addPolygon(shape);
-	p.setClipPath(clip);
 	p.setBrush(ink);
 	p.drawPath(word);
 	p.end();
@@ -214,7 +210,7 @@ void buildImages(Data *d, int w, int h)
 	right.translate(0, baseline);
 	left.translate(0, baseline);
 
-	const double gap = size * 0.09;
+	const double gap = size * 0.16;
 	right.translate(w / 2.0 + gap - slantedEdge(right, h / 2.0, -1), 0);
 	left.translate(w / 2.0 - gap - slantedEdge(left, h / 2.0, 1), 0);
 
@@ -224,9 +220,8 @@ void buildImages(Data *d, int w, int h)
 	right.translate(d->lineShift, 0);
 	left.translate(d->lineShift, 0);
 
-	const double line = w / 2.0 + d->lineShift;
-	d->right = halfImage(w, h, line, true, s.rightBox, s.rightInk, right);
-	d->left = halfImage(w, h, line, false, s.leftBox, s.leftInk, left);
+	d->right = wordImage(w, h, size, s.rightInk, right);
+	d->left = wordImage(w, h, size, s.leftInk, left);
 	d->dirty = true;
 }
 
@@ -349,10 +344,8 @@ void update(void *data, obs_data_t *settings)
 	Style s;
 	s.rightText = QString::fromUtf8(obs_data_get_string(settings, "right_text"));
 	s.leftText = QString::fromUtf8(obs_data_get_string(settings, "left_text"));
-	s.rightBox = colorFromObs(obs_data_get_int(settings, "right_box"));
-	s.rightInk = colorFromObs(obs_data_get_int(settings, "right_ink"));
-	s.leftBox = colorFromObs(obs_data_get_int(settings, "left_box"));
-	s.leftInk = colorFromObs(obs_data_get_int(settings, "left_ink"));
+	s.rightInk = colorFromObs(obs_data_get_int(settings, "right_text_color"));
+	s.leftInk = colorFromObs(obs_data_get_int(settings, "left_text_color"));
 	s.textScale = (double)obs_data_get_int(settings, "text_scale") / 100.0;
 
 	s.fontFile = QString::fromUtf8(obs_data_get_string(settings, "font_file"));
@@ -425,6 +418,13 @@ void *create(obs_data_t *settings, obs_source_t *source)
 	d->pGlow = gs_effect_get_param_by_name(effect, "glow");
 	d->pShade = gs_effect_get_param_by_name(effect, "shade");
 	d->pPunch = gs_effect_get_param_by_name(effect, "punch");
+	d->pBlurred = gs_effect_get_param_by_name(effect, "tex_blur");
+	d->pHasBlur = gs_effect_get_param_by_name(effect, "has_blur");
+	d->pTime = gs_effect_get_param_by_name(effect, "time");
+	d->pAspect = gs_effect_get_param_by_name(effect, "aspect");
+	d->pPixel = gs_effect_get_param_by_name(effect, "pixel");
+	d->pWordRise = gs_effect_get_param_by_name(effect, "word_rise");
+	d->pWordAlpha = gs_effect_get_param_by_name(effect, "word_alpha");
 	update(d, settings);
 	return d;
 }
@@ -436,6 +436,7 @@ void destroy(void *data)
 	obs_enter_graphics();
 	gs_texture_destroy(d->texLeft);
 	gs_texture_destroy(d->texRight);
+	zoominator_glass::release(d->backdrop);
 	gs_effect_destroy(d->effect);
 	obs_leave_graphics();
 	delete d;
@@ -489,6 +490,27 @@ void renderHalves(Data *d, gs_texture_t *a, gs_texture_t *b, float t, uint32_t c
 	const bool previous = gs_framebuffer_srgb_enabled();
 	gs_enable_framebuffer_srgb(true);
 	const bool overlay = !a;
+	/* What the glass frosts: the scene being left or entered, or whatever the overlay is being drawn over. */
+	gs_texture_t *behind = overlay ? gs_get_render_target() : (t >= 0.5f ? b : a);
+	gs_texture_t *frosted = zoominator_glass::blurred(d->backdrop, behind, cx, cy);
+	gs_effect_set_float(d->pHasBlur, frosted ? 1.0f : 0.0f);
+	if (frosted)
+		gs_effect_set_texture(d->pBlurred, frosted);
+	gs_effect_set_float(d->pTime, seconds);
+	gs_effect_set_float(d->pAspect, (float)cy / (float)cx);
+	gs_effect_set_float(d->pPixel, 1.0f / (float)cx);
+	/* The words hop up into place one after the other while their halves arrive. */
+	vec2 rise, alpha;
+	const auto arrive = [seconds](float delay, float &lower, float &opacity) {
+		const float k = std::clamp((seconds - delay) / 0.55f, 0.0f, 1.0f) - 1.0f;
+		const float eased = 1.0f + 2.5f * k * k * k + 1.5f * k * k;
+		lower = 0.024f * (1.0f - eased);
+		opacity = std::clamp((seconds - delay) / 0.25f, 0.0f, 1.0f);
+	};
+	arrive(0.38f, rise.x, alpha.x);
+	arrive(0.52f, rise.y, alpha.y);
+	gs_effect_set_vec2(d->pWordRise, &rise);
+	gs_effect_set_vec2(d->pWordAlpha, &alpha);
 	if (!overlay) {
 		gs_effect_set_texture_srgb(d->pA, a);
 		gs_effect_set_texture_srgb(d->pB, b);
@@ -506,7 +528,7 @@ void renderHalves(Data *d, gs_texture_t *a, gs_texture_t *b, float t, uint32_t c
 	gs_effect_set_float(d->pLineLean, (float)(kSlant * cy / 2.0 / cx));
 	gs_effect_set_vec4(d->pGlowColor, &glowColor);
 	gs_effect_set_float(d->pGlow, d->glowOn ? onScreen : 0.0f);
-	gs_effect_set_float(d->pShade, d->shadowOn ? 0.7f * onScreen : 0.0f);
+	gs_effect_set_float(d->pShade, d->shadowOn ? 0.55f * onScreen : 0.0f);
 	gs_effect_set_float(d->pPunch, 0.015f * hit);
 	/* The scene changes while the screen is completely covered. */
 	gs_effect_set_float(d->pShowB, t >= 0.5f ? 1.0f : 0.0f);
@@ -570,10 +592,8 @@ void defaults(obs_data_t *settings)
 	obs_data_set_default_string(settings, "right_text", "مهندسین");
 	obs_data_set_default_string(settings, "left_text", "سایت");
 	/* Colours are stored as 0xAABBGGRR. */
-	obs_data_set_default_int(settings, "right_box", 0xFF29A6EB);
-	obs_data_set_default_int(settings, "right_ink", 0xFF000000);
-	obs_data_set_default_int(settings, "left_box", 0xFF000000);
-	obs_data_set_default_int(settings, "left_ink", 0xFFFFFFFF);
+	obs_data_set_default_int(settings, "right_text_color", 0xFFFFFFFF);
+	obs_data_set_default_int(settings, "left_text_color", 0xFF23A6FF);
 	obs_data_set_default_int(settings, "font_weight", 900);
 	obs_data_set_default_string(settings, "font_file", "");
 	obs_data_set_default_int(settings, "text_scale", 100);
@@ -591,11 +611,9 @@ obs_properties_t *properties(void *)
 {
 	obs_properties_t *props = obs_properties_create();
 	obs_properties_add_text(props, "right_text", obs_module_text("Split.RightText"), OBS_TEXT_DEFAULT);
-	obs_properties_add_color(props, "right_box", obs_module_text("Split.RightBox"));
-	obs_properties_add_color(props, "right_ink", obs_module_text("Split.RightInk"));
+	obs_properties_add_color(props, "right_text_color", obs_module_text("Split.RightInk"));
 	obs_properties_add_text(props, "left_text", obs_module_text("Split.LeftText"), OBS_TEXT_DEFAULT);
-	obs_properties_add_color(props, "left_box", obs_module_text("Split.LeftBox"));
-	obs_properties_add_color(props, "left_ink", obs_module_text("Split.LeftInk"));
+	obs_properties_add_color(props, "left_text_color", obs_module_text("Split.LeftInk"));
 	obs_property_t *weight = obs_properties_add_list(props, "font_weight", obs_module_text("Split.Weight"),
 							 OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_INT);
 	obs_property_list_add_int(weight, "Arad Black", 900);

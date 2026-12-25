@@ -66,6 +66,7 @@ target_sources(
     src/dim-mask-filter.cpp
     src/dim-mask-filter.hpp
     src/split-transition.cpp
+    src/glass.cpp
     src/split-transition.hpp
     src/title-source.cpp
     src/title-source.hpp
