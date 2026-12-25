@@ -130,7 +130,8 @@ static QScrollArea *wrapScrollable(QWidget *page)
 	scroll->setWidget(page);
 	scroll->setWidgetResizable(true);
 	scroll->setFrameShape(QFrame::NoFrame);
-	scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+	/* Only when the window is narrower than the page: nothing may be cut off unreachably. */
+	scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
 	return scroll;
 }
 
@@ -202,13 +203,15 @@ ZoominatorDialog::ZoominatorDialog(QWidget *parent) : QDialog(parent)
 
 	buildUi();
 
-	int width = 620;
-	int height = 560;
+	int width = 700;
+	int height = 640;
 	if (QScreen *screen = QGuiApplication::primaryScreen()) {
 		const QRect avail = screen->availableGeometry();
 		width = (std::min)(width, avail.width() - 40);
 		height = (std::min)(height, avail.height() - 40);
 	}
+	/* Narrower than this and the tabs no longer fit side by side. */
+	setMinimumSize((std::min)(520, width), (std::min)(360, height));
 	resize(width, height);
 
 	obs_frontend_add_event_callback(frontend_event_cb, this);
@@ -2479,7 +2482,6 @@ void ZoominatorDialog::rebuildPresetRows()
 			edit->setPlaceholderText(
 				T(horizontal ? "Dialog.Presets.Horizontal" : "Dialog.Presets.Vertical"));
 			edit->setToolTip(T("Dialog.Presets.NameTooltip"));
-			edit->setMinimumWidth(180);
 			const bool isMain = (id == QLatin1String("v1") || id == QLatin1String("h1"));
 			if (isMain) {
 				/* The main preset keeps its fixed name and cannot be deleted. */
@@ -2498,11 +2500,13 @@ void ZoominatorDialog::rebuildPresetRows()
 			bDel->setEnabled(!isMain);
 			auto *row = new QHBoxLayout;
 			row->setSpacing(8);
-			row->addWidget(edit, 1);
 			row->addWidget(bRestore);
 			row->addWidget(bSave);
 			row->addWidget(bFit);
 			row->addWidget(bDel);
+			row->addStretch(1);
+			/* The name gets its own line: beside four buttons the page became wider than the window. */
+			vl->addWidget(edit);
 			vl->addLayout(row);
 
 			if (!isMain)
