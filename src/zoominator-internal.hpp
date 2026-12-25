@@ -248,7 +248,7 @@ inline obs_sceneitem_t *find_scene_item_for_source(obs_scene_t *scene, obs_sourc
 	return finder.found;
 }
 
-/* The layers that belong on top: the halo, cursor ring, key display, safe-zone guide and the split overlay. */
+/* The layers that belong on top: the halo, cursor ring, key display, safe-zone guide, split overlay and titles. */
 inline bool is_top_overlay(obs_sceneitem_t *item)
 {
 	obs_source_t *source = obs_sceneitem_get_source(item);
@@ -257,11 +257,12 @@ inline bool is_top_overlay(obs_sceneitem_t *item)
 	if (name && strcmp(name, kZoominatorMarkerSourceName) == 0)
 		return true;
 	return id && (strcmp(id, "zoominator_cursorfx") == 0 || strcmp(id, "zoominator_keys") == 0 ||
-		      strcmp(id, "zoominator_guide") == 0 || strcmp(id, "zoominator_split_overlay") == 0);
+		      strcmp(id, "zoominator_guide") == 0 || strcmp(id, "zoominator_split_overlay") == 0 ||
+		      strcmp(id, "zoominator_titles") == 0);
 }
 
 /* Raises a plugin layer only when something else covers it, so the layers never push each other around
- * (every move shows up in OBS's source list). A split overlay the user keeps on top stays on top. */
+ * (every move shows up in OBS's source list). A split overlay or titles the user keeps on top stay on top. */
 inline void keep_overlay_on_top(obs_scene_t *scene, obs_sceneitem_t *item, bool fresh)
 {
 	std::vector<obs_sceneitem_t *> order; /* bottom to top */
@@ -274,11 +275,12 @@ inline void keep_overlay_on_top(obs_scene_t *scene, obs_sceneitem_t *item, bool 
 		&order);
 
 	bool covered = false;
-	std::vector<obs_sceneitem_t *> splits; /* split overlays with only plugin layers above them */
+	std::vector<obs_sceneitem_t *> own; /* the user's split overlay and titles with only plugin layers above them */
 	for (auto it = order.rbegin(); it != order.rend() && is_top_overlay(*it); ++it) {
 		const char *id = obs_source_get_id(obs_sceneitem_get_source(*it));
-		if (*it != item && id && strcmp(id, "zoominator_split_overlay") == 0)
-			splits.push_back(*it);
+		if (*it != item && id &&
+		    (strcmp(id, "zoominator_split_overlay") == 0 || strcmp(id, "zoominator_titles") == 0))
+			own.push_back(*it);
 	}
 	bool below = false;
 	for (auto *entry : order) {
@@ -291,7 +293,7 @@ inline void keep_overlay_on_top(obs_scene_t *scene, obs_sceneitem_t *item, bool 
 		return;
 
 	obs_sceneitem_set_order(item, OBS_ORDER_MOVE_TOP);
-	for (auto it = splits.rbegin(); it != splits.rend(); ++it)
+	for (auto it = own.rbegin(); it != own.rend(); ++it)
 		obs_sceneitem_set_order(*it, OBS_ORDER_MOVE_TOP);
 }
 
