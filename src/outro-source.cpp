@@ -30,6 +30,8 @@ constexpr const char *kId = "zoominator_outro";
 constexpr const char *kSplitId = "zoominator_split_overlay";
 /* The split halves cover the screen from 0.95 s to 1.73 s of their 2.73 s: the change happens in between. */
 constexpr double kSwitchShare = 1.05 / 2.73;
+/* How far the slanted edges move per pixel, as in the split overlay. */
+constexpr double kLean = 0.232;
 
 /* The background and the four pieces of the message, in the order they appear. */
 enum Piece { Background, Headline, Line, Button, Handle, PieceCount };
@@ -104,7 +106,7 @@ QImage paintText(const QString &family, const QString &text, double pixelSize, d
 	const double padY = box.isValid() ? pixelSize * 0.4 : 0.0;
 	const double h = lineHeight * std::max<qsizetype>(1, paths.size()) + 2.0 * padY;
 	/* The button's ends lean like the split overlay's dividing line. */
-	const double lean = box.isValid() ? h * 0.232 : 0.0;
+	const double lean = box.isValid() ? h * kLean : 0.0;
 	const double w = widest + 2.0 * padX + lean;
 
 	QImage image((int)std::ceil(w), (int)std::ceil(h), QImage::Format_ARGB32_Premultiplied);
@@ -136,23 +138,33 @@ void camPlace(const Look &look, int cw, int ch, double &size, double &cx, double
 	cy = ch * look.camY / 100.0;
 }
 
-/* A dark sheet with a soft light in the accent colour behind the webcam. */
-QImage paintBackground(const Look &look, int cw, int ch)
+/* The height, at the middle of the canvas, of the slanted edge below the webcam. */
+double panelEdge(const Look &look, int cw, int ch)
 {
 	double size, cx, cy;
 	camPlace(look, cw, ch, size, cx, cy);
+	return cy + size / 2.0 + std::min(cw, ch) * 0.07;
+}
+
+/* The split overlay's two colours and lean: dark behind the webcam, the accent colour under the message, and a
+ * thin stripe of it just above the edge. */
+QImage paintBackground(const Look &look, int cw, int ch)
+{
+	const double edge = panelEdge(look, cw, ch);
+	const double rise = cw * 0.5 * kLean;
+	const double base = std::min(cw, ch);
 	QImage image(cw, ch, QImage::Format_ARGB32_Premultiplied);
 	image.fill(look.background);
 	QPainter p(&image);
-	QRadialGradient light(QPointF(cx, cy), size * 1.15);
-	QColor glow = look.accent;
-	glow.setAlpha(70);
-	light.setColorAt(0.0, glow);
-	glow.setAlpha(24);
-	light.setColorAt(0.55, glow);
-	glow.setAlpha(0);
-	light.setColorAt(1.0, glow);
-	p.fillRect(image.rect(), light);
+	p.setRenderHint(QPainter::Antialiasing);
+	p.setPen(Qt::NoPen);
+	p.setBrush(look.accent);
+	p.drawPolygon(QPolygonF(
+		{{0.0, edge + rise}, {(double)cw, edge - rise}, {(double)cw, (double)ch}, {0.0, (double)ch}}));
+	const double low = edge - base * 0.018;
+	const double high = low - base * 0.010;
+	p.drawPolygon(QPolygonF(
+		{{0.0, high + rise}, {(double)cw, high - rise}, {(double)cw, low - rise}, {0.0, low + rise}}));
 	p.end();
 	return image.convertToFormat(QImage::Format_ARGB32);
 }
@@ -172,23 +184,20 @@ void buildTextures(Data *d, int cw, int ch)
 	const double maxWidth = cw * 0.80;
 	QImage images[PieceCount];
 	images[Background] = paintBackground(look, cw, ch);
+	/* The message sits on the accent colour, the button reverses it. */
+	const QColor onAccent = look.accent.lightness() > 120 ? QColor(16, 16, 16) : QColor(Qt::white);
 	if (!look.headline.isEmpty())
-		images[Headline] = paintText(black, look.headline, base * 0.060, maxWidth, look.ink, QColor());
+		images[Headline] = paintText(black, look.headline, base * 0.064, maxWidth, onAccent, QColor());
 	if (!look.line.isEmpty()) {
-		QColor soft = look.ink;
-		soft.setAlpha(190);
-		images[Line] = paintText(bold, look.line, base * 0.040, maxWidth, soft, QColor());
+		images[Line] = paintText(bold, look.line, base * 0.040, maxWidth, onAccent, QColor());
 	}
-	if (!look.button.isEmpty()) {
-		const QColor onAccent = look.accent.lightness() > 120 ? QColor(16, 16, 16) : QColor(Qt::white);
-		images[Button] = paintText(black, look.button, base * 0.046, maxWidth, onAccent, look.accent);
-	}
+	if (!look.button.isEmpty())
+		images[Button] = paintText(black, look.button, base * 0.046, maxWidth, look.ink, look.background);
 	if (!look.handle.isEmpty())
-		images[Handle] = paintText(bold, look.handle, base * 0.034, maxWidth, look.accent, QColor());
+		images[Handle] = paintText(bold, look.handle, base * 0.034, maxWidth, onAccent, QColor());
 
-	double size, cx, cy;
-	camPlace(look, cw, ch, size, cx, cy);
-	double y = cy + size / 2.0 + base * 0.045;
+	/* Below the edge even where it is lowest under the text. */
+	double y = panelEdge(look, cw, ch) + maxWidth * 0.5 * kLean + base * 0.015;
 	for (int i = 0; i < PieceCount; ++i) {
 		gs_texture_destroy(d->textures[i]);
 		d->textures[i] = nullptr;
@@ -588,7 +597,7 @@ obs_properties_t *properties(void *data)
 	obs_properties_add_int_slider(props, "cam_size", obs_module_text("Outro.CamSize"), 30, 90, 1);
 	obs_properties_add_int_slider(props, "cam_y", obs_module_text("Outro.CamY"), 15, 70, 1);
 	obs_properties_add_color(props, "background", obs_module_text("Outro.Background"));
-	obs_properties_add_color(props, "ink", obs_module_text("Title.Ink"));
+	obs_properties_add_color(props, "ink", obs_module_text("Outro.ButtonInk"));
 	obs_properties_add_color(props, "accent", obs_module_text("Title.Accent"));
 	obs_properties_add_text(props, "hint", obs_module_text("Outro.Hint"), OBS_TEXT_INFO);
 	return props;
