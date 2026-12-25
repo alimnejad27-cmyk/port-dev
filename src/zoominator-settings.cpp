@@ -192,7 +192,7 @@ constexpr ScalarSetting kScalarSettings[] = {
 	{"focus_enabled", FIELD(focus.enabled), nullptr, nullptr, nullptr, 0, 0, 1},
 	{"show_focus_when_not_zoomed", FIELD(focus.showWhenNotZoomed), nullptr, nullptr, nullptr, 0, 0, 1},
 	{"focus_dim_pct", nullptr, FIELD(focus.dimPct), nullptr, nullptr, 55, 0, 100},
-	{"focus_blur_px", nullptr, FIELD(focus.blurPx), nullptr, nullptr, 16, 0, 60},
+	{"focus_blur_pct", nullptr, FIELD(focus.blurPct), nullptr, nullptr, 100, 0, 100},
 	{"center_focus", FIELD(centerFocus), nullptr, nullptr, nullptr, 0, 0, 1},
 	{"portrait_cover", FIELD(portraitCover), nullptr, nullptr, nullptr, 1, 0, 1},
 	{"debug", FIELD(debug), nullptr, nullptr, nullptr, 0, 0, 1},
@@ -226,6 +226,9 @@ void load_scalar_settings(ZoominatorController &c, obs_data_t *data)
 		else
 			*d.uintMember(c) = (uint32_t)obs_data_get_int(data, d.key);
 	}
+	/* Blur used to be canvas pixels, of which everything from about 15 up looked the same: the strongest. */
+	if (!obs_data_has_user_value(data, "focus_blur_pct") && obs_data_has_user_value(data, "focus_blur_px"))
+		c.focus.blurPct = (int)std::clamp(obs_data_get_int(data, "focus_blur_px") * 100 / 15, 0LL, 100LL);
 }
 
 void save_scalar_settings(ZoominatorController &c, obs_data_t *data)

@@ -249,7 +249,9 @@ public:
 		int softness = 80;
 		int cone = 50; /* "light cone" 0..100: small = tight flashlight, large = wide gentle light */
 		FocusStyle style = FocusStyle::Dim;
-		int blurPx = 16; /* blur radius in canvas pixels for the Blur styles */
+		int blurPct = 100; /* blur strength of the Blur styles, 0..100 */
+		/* The radius given to the blur, in pixels of the blurred source. Its 48 samples stay smooth up to 12. */
+		float blurRadius() const { return 12.0f * (float)blurPct / 100.0f; }
 	} focus;
 	/* Automatic mode only: zoom in (and stay zoomed) / zoom out on demand. */
 	QString manualZoomInSequence;
