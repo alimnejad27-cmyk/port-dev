@@ -3,9 +3,12 @@
 #include "zoominator-internal.hpp"
 
 #include <obs-module.h>
+#include <util/config-file.h>
 
+#include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
+#include <QKeySequenceEdit>
 #include <QLabel>
 #include <QPushButton>
 #include <QScrollArea>
@@ -14,6 +17,7 @@
 #include <QVBoxLayout>
 
 #include <cstring>
+#include <vector>
 
 namespace {
 
@@ -109,6 +113,74 @@ obs_source_t *findTransition()
 	return found;
 }
 
+/* The recommended keys for recording: Alt and a digit for what OBS triggers, so that none of them types into the
+ * recorded page or counts as typing for the automatic zoom. */
+struct ObsKey {
+	const char *hotkey; /* the name the hotkey was registered with */
+	const char *label;  /* locale key; the Stop Recording one is ours, the rest are the hotkeys' own names */
+	int digit;
+};
+
+constexpr ObsKey kObsKeys[] = {
+	{"zoominator.countdown_record", "Hotkey.StartCountdown", 9},
+	{"OBSBasic.StopRecording", "Reels.Keys.Stop", 0},
+	{"zoominator_titles.next", "Title.Next", 1},
+	{"zoominator_titles.previous", "Title.Previous", 2},
+	{"zoominator_titles.hide", "Title.Hide", 3},
+	{"zoominator_split_overlay.play", "Split.Play", 4},
+	{"zoominator_outro.toggle", "Outro.Toggle", 5},
+};
+
+obs_key_t digitKey(int digit)
+{
+	static constexpr obs_key_t keys[] = {OBS_KEY_0, OBS_KEY_1, OBS_KEY_2, OBS_KEY_3, OBS_KEY_4,
+					     OBS_KEY_5, OBS_KEY_6, OBS_KEY_7, OBS_KEY_8, OBS_KEY_9};
+	return keys[digit];
+}
+
+/* Binds them, replacing what those actions had. Returns the names of the actions OBS does not have yet, which are
+ * those of sources that were never added. */
+QStringList bindObsKeys()
+{
+	struct Found {
+		obs_hotkey_id id;
+		const ObsKey *key;
+	};
+	std::vector<Found> found;
+	obs_enum_hotkeys(
+		[](void *param, obs_hotkey_id id, obs_hotkey_t *hotkey) {
+			const char *name = obs_hotkey_get_name(hotkey);
+			for (const ObsKey &key : kObsKeys)
+				if (name && strcmp(name, key.hotkey) == 0)
+					static_cast<std::vector<Found> *>(param)->push_back({id, &key});
+			return true;
+		},
+		&found);
+
+	QStringList missing;
+	for (const ObsKey &key : kObsKeys) {
+		bool bound = false;
+		for (const Found &f : found) {
+			if (f.key != &key)
+				continue;
+			obs_key_combination_t combo = {INTERACT_ALT_KEY, digitKey(key.digit)};
+			obs_hotkey_load_bindings(f.id, &combo, 1);
+			bound = true;
+		}
+		if (!bound)
+			missing << text(key.label);
+	}
+
+	/* OBS reads its own hotkeys back from the profile, and writes them there only from its Settings window. */
+	if (config_t *profile = obs_frontend_get_profile_config()) {
+		config_set_string(profile, "Hotkeys", "OBSBasic.StopRecording",
+				  "{\"bindings\":[{\"alt\":true,\"key\":\"OBS_KEY_0\"}]}");
+		config_save(profile);
+	}
+	obs_frontend_save(); /* the sources' and the countdown's keys are saved with the scene collection */
+	return missing;
+}
+
 QLabel *note(const QString &message, QWidget *parent)
 {
 	auto *label = new QLabel(message, parent);
@@ -125,6 +197,7 @@ void ZoominatorDialog::buildReelsTab()
 	lay->setContentsMargins(20, 16, 20, 20);
 	lay->setSpacing(12);
 	lay->addWidget(note(text("Reels.Intro"), page));
+	auto *keysBox = new QGroupBox(text("Reels.Keys.Title"), page);
 
 	/* Keeps the buttons true when a source is added or removed in OBS while the window is open. */
 	auto *timer = new QTimer(page);
@@ -201,6 +274,68 @@ void ZoominatorDialog::buildReelsTab()
 			refreshTransition();
 	});
 	refreshTransition();
+
+	/* One button for every key used while recording: those of OBS, and the plugin's own on the other tabs. */
+	struct PluginKey {
+		const char *label;
+		QKeySequenceEdit *edit;
+		Qt::Key key;
+	};
+	const PluginKey own[] = {
+		{"Reels.Keys.ZoomIn", editManualZoomIn, Qt::Key_X},
+		{"Reels.Keys.ZoomOut", editManualZoomOut, Qt::Key_Z},
+		{"Reels.Keys.FocusOn", editFocusOn, Qt::Key_W},
+		{"Reels.Keys.FocusOff", editFocusOff, Qt::Key_Q},
+		{"Reels.Keys.Follow", editFollowToggleHotkey, Qt::Key_C},
+	};
+	std::vector<PluginKey> pluginKeys(std::begin(own), std::end(own));
+
+	auto *keysLay = new QVBoxLayout(keysBox);
+	keysLay->addWidget(note(text("Reels.Keys.About"), keysBox));
+	auto *grid = new QGridLayout;
+	grid->setColumnStretch(2, 1);
+	int line = 0;
+	const auto showKey = [&](const char *label, const QString &key) {
+		grid->addWidget(new QLabel(text(label), keysBox), line, 0);
+		grid->addWidget(new QLabel(QStringLiteral("Alt+") + key, keysBox), line++, 1);
+	};
+	for (const ObsKey &key : kObsKeys)
+		showKey(key.label, QString::number(key.digit));
+	for (const PluginKey &key : pluginKeys)
+		showKey(key.label, QKeySequence(key.key).toString());
+	keysLay->addLayout(grid);
+	auto *setKeys = new QPushButton(text("Reels.Keys.Apply"), keysBox);
+	auto *keysRow = new QHBoxLayout;
+	keysRow->addWidget(setKeys);
+	keysRow->addStretch(1);
+	keysLay->addLayout(keysRow);
+	auto *result = note(QString(), keysBox);
+	result->hide();
+	keysLay->addWidget(result);
+	lay->addWidget(keysBox);
+
+	connect(setKeys, &QPushButton::clicked, this, [this, pluginKeys, result]() {
+		/* The key display must not show any of them in the video. */
+		const auto hide = [this](Qt::Key key) {
+			const int combined = QKeyCombination(Qt::AltModifier, key).toCombined();
+			if (!keyIgnoreQt.contains(combined) &&
+			    keyIgnoreQt.size() < ZoominatorController::kMaxIgnoredKeys)
+				keyIgnoreQt.append(combined);
+		};
+		for (const ObsKey &key : kObsKeys)
+			hide(static_cast<Qt::Key>(Qt::Key_0 + key.digit));
+		for (const PluginKey &key : pluginKeys) {
+			key.edit->setKeySequence(QKeySequence(QKeyCombination(Qt::AltModifier, key.key)));
+			hide(key.key);
+		}
+		rebuildKeyIgnoreChips();
+		applyToController();
+
+		const QStringList missing = bindObsKeys();
+		result->setText(missing.isEmpty() ? text("Reels.Keys.Done")
+						  : text("Reels.Keys.Missing").arg(missing.join(QStringLiteral("، "))));
+		result->show();
+	});
 
 	lay->addWidget(note(text("Reels.Hotkeys"), page));
 	lay->addStretch(1);
