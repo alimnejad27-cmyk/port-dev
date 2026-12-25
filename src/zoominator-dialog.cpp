@@ -134,9 +134,10 @@ static QScrollArea *wrapScrollable(QWidget *page)
 	return scroll;
 }
 
-static void addSection(QVBoxLayout *lay, const QString &title, bool firstSection = false)
+/* A bold heading, with a line above it except at the top of a tab. */
+static void addSection(QVBoxLayout *lay, const QString &title)
 {
-	if (!firstSection) {
+	if (lay->count() > 0) {
 		auto *sep = new QFrame;
 		sep->setFrameShape(QFrame::HLine);
 		sep->setFrameShadow(QFrame::Sunken);
@@ -251,11 +252,15 @@ void ZoominatorDialog::buildUi()
 
 	tabWidget = new QTabWidget(this);
 
-	buildTargetTab();
+	buildStartTab();
 
-	buildTriggerTab();
+	buildZoomTab();
 
-	buildAdvancedTab();
+	buildMouseTab();
+
+	buildLookTab();
+
+	buildRecordTab();
 
 	buildPresetsTab();
 
@@ -310,18 +315,11 @@ void ZoominatorDialog::buildUi()
 	}
 }
 
-void ZoominatorDialog::buildTargetTab()
+void ZoominatorDialog::buildTargetSection(QWidget *page, QVBoxLayout *lay)
 {
-	auto *page = new QWidget;
-	auto *lay = new QVBoxLayout(page);
-	lay->setContentsMargins(20, 20, 20, 20);
-	lay->setSpacing(0);
-
 	cmbSource = new QComboBox(page);
 	lay->addWidget(mkField(T("Dialog.TargetScreen"), cmbSource));
 	lay->addSpacing(16);
-
-	buildOutputScreenSection(page, lay);
 
 	cmbMode = new QComboBox(page);
 	cmbMode->addItem(T("Dialog.Mode.Hold"), "hold");
@@ -329,20 +327,10 @@ void ZoominatorDialog::buildTargetTab()
 	rowBehaviorWidget = mkField(T("Dialog.Behavior"), cmbMode);
 	lay->addWidget(rowBehaviorWidget);
 	lay->addSpacing(16);
-
-	lay->addStretch(1);
-	lay->addSpacing(16);
-
-	tabWidget->addTab(wrapScrollable(page), T("Dialog.Tab.Target"));
 }
 
-void ZoominatorDialog::buildTriggerTab()
+void ZoominatorDialog::buildTriggerSection(QWidget *page, QVBoxLayout *lay)
 {
-	auto *page = new QWidget;
-	auto *lay = new QVBoxLayout(page);
-	lay->setContentsMargins(20, 20, 20, 20);
-	lay->setSpacing(0);
-
 	cmbTrigger = new QComboBox(page);
 	cmbTrigger->addItem(T("Dialog.Trigger.Keyboard"), "keyboard");
 	cmbTrigger->addItem(T("Dialog.Trigger.MouseButton"), "mouse");
@@ -498,13 +486,24 @@ void ZoominatorDialog::buildTriggerTab()
 	lay->addWidget(mkField(T("Dialog.FollowToggleHotkey"), followHkRow));
 	lay->addSpacing(16);
 
-	lay->addStretch(1);
-	tabWidget->addTab(wrapScrollable(page), T("Dialog.Tab.Trigger"));
-
 	connect(cmbTrigger, &QComboBox::currentIndexChanged, this, [this](int) { updateTriggerRows(); });
 }
 
-void ZoominatorDialog::buildAdvancedTab()
+void ZoominatorDialog::buildStartTab()
+{
+	auto *page = new QWidget;
+	auto *lay = new QVBoxLayout(page);
+	lay->setContentsMargins(20, 20, 20, 20);
+	lay->setSpacing(0);
+
+	buildTargetSection(page, lay);
+	buildTriggerSection(page, lay);
+	buildOutputScreenSection(page, lay);
+	lay->addStretch(1);
+	tabWidget->addTab(wrapScrollable(page), T("Dialog.Tab.Start"));
+}
+
+void ZoominatorDialog::buildZoomTab()
 {
 	auto *page = new QWidget;
 	auto *lay = new QVBoxLayout(page);
@@ -515,24 +514,57 @@ void ZoominatorDialog::buildAdvancedTab()
 	buildMouseFollowSection(page, lay);
 	buildCanvasSection(page, lay);
 	buildTilt3dSection(page, lay);
+	lay->addStretch(1);
+	tabWidget->addTab(wrapScrollable(page), T("Dialog.Tab.Zoom"));
+}
+
+void ZoominatorDialog::buildMouseTab()
+{
+	auto *page = new QWidget;
+	auto *lay = new QVBoxLayout(page);
+	lay->setContentsMargins(20, 8, 20, 20);
+	lay->setSpacing(0);
+
 	buildCursorHaloSection(page, lay);
+	buildCursorRingSection(page, lay);
+	buildKeyDisplaySection(page, lay);
+	lay->addStretch(1);
+	tabWidget->addTab(wrapScrollable(page), T("Dialog.Tab.Mouse"));
+}
+
+void ZoominatorDialog::buildLookTab()
+{
+	auto *page = new QWidget;
+	auto *lay = new QVBoxLayout(page);
+	lay->setContentsMargins(20, 8, 20, 20);
+	lay->setSpacing(0);
+
 	buildFrameSection(page, lay);
 	buildCamRingSection(page, lay);
 	buildFocusSection(page, lay);
+	lay->addStretch(1);
+	tabWidget->addTab(wrapScrollable(page), T("Dialog.Tab.Look"));
+}
+
+void ZoominatorDialog::buildRecordTab()
+{
+	auto *page = new QWidget;
+	auto *lay = new QVBoxLayout(page);
+	lay->setContentsMargins(20, 8, 20, 20);
+	lay->setSpacing(0);
+
 	buildCountdownSection(page, lay);
 	buildStatusHudSection(page, lay);
 	buildSoundSection(page, lay);
-	buildCursorRingSection(page, lay);
-	buildKeyDisplaySection(page, lay);
 	buildGuideSection(page, lay);
 	buildDeveloperSection(page, lay);
 	lay->addStretch(1);
-	tabWidget->addTab(wrapScrollable(page), T("Dialog.Tab.Advanced"));
+	tabWidget->addTab(wrapScrollable(page), T("Dialog.Tab.Record"));
 }
 
 void ZoominatorDialog::buildZoomSection(QWidget *page, QVBoxLayout *lay)
 {
-	addSection(lay, T("Dialog.Section.Zoom"), true);
+	addSection(lay, T("Dialog.Section.Zoom"));
 
 	spZoom = new QDoubleSpinBox(page);
 	spZoom->setRange(0.0, 8.0);
@@ -1608,7 +1640,7 @@ void ZoominatorDialog::buildPresetsTab()
 
 	for (int i = 0; i < 2; ++i) {
 		const bool horizontal = (i == 1);
-		addSection(lay, T(horizontal ? "Dialog.Presets.Horizontal" : "Dialog.Presets.Vertical"), i == 0);
+		addSection(lay, T(horizontal ? "Dialog.Presets.Horizontal" : "Dialog.Presets.Vertical"));
 		presetListLay[i] = new QVBoxLayout;
 		presetListLay[i]->setSpacing(6);
 		lay->addLayout(presetListLay[i]);

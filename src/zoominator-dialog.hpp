@@ -48,9 +48,13 @@ private slots:
 
 private:
 	void buildUi();
-	void buildTargetTab();
-	void buildTriggerTab();
-	void buildAdvancedTab();
+	void buildStartTab();
+	void buildZoomTab();
+	void buildMouseTab();
+	void buildLookTab();
+	void buildRecordTab();
+	void buildTargetSection(QWidget *page, QVBoxLayout *lay);
+	void buildTriggerSection(QWidget *page, QVBoxLayout *lay);
 	void buildZoomSection(QWidget *page, QVBoxLayout *lay);
 	void buildMouseFollowSection(QWidget *page, QVBoxLayout *lay);
 	void buildCanvasSection(QWidget *page, QVBoxLayout *lay);
