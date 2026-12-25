@@ -201,6 +201,12 @@ void ZoominatorController::frontendEventCallback(enum obs_frontend_event event, 
 	if (!ctl || ctl->shuttingDown)
 		return;
 
+	/* The last moment before OBS clears the scenes. */
+	if (event == OBS_FRONTEND_EVENT_SCRIPTING_SHUTDOWN) {
+		ctl->shutdown();
+		return;
+	}
+
 	if (event == OBS_FRONTEND_EVENT_SCENE_CHANGED)
 		QTimer::singleShot(0, ctl, [ctl]() { ctl->refreshFrame(); });
 	if (event == OBS_FRONTEND_EVENT_FINISHED_LOADING) {

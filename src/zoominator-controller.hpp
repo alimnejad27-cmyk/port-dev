@@ -84,6 +84,7 @@ public:
 	QString soundDir() const;
 	void ensureSoundSources();
 	void releaseSoundSources();
+	void releaseHelperSources();
 	void previewSound(int slot);
 	void playSound(int slot);
 	void onTypingSound();
