@@ -11,6 +11,15 @@ uniform float show_b; // 0 = the old scene behind the halves, 1 = the new one
 uniform float shift;
 uniform float blur;
 
+// Decorations. The dividing line is at line_center +- line_lean (top/bottom), as shares of the canvas width.
+uniform float line_center;
+uniform float line_lean;
+uniform float4 glow_color; // linear
+uniform float glow;        // strength of the light along the edges, 0 = none
+uniform float shade;       // strength of the shadow the halves cast into the gap, 0 = none
+uniform float flash;       // white flash when the halves meet
+uniform float punch;       // the halves jump this much larger when they meet
+
 sampler_state tex_sampler {
 	Filter   = Linear;
 	AddressU = Clamp;
@@ -75,6 +84,42 @@ float4 Still(float2 uv, float4 scene)
 	return float4(col, alpha);
 }
 
+// The halves' coordinates, enlarged around the middle while they take the hit.
+float2 Punched(float2 uv)
+{
+	return (uv - float2(0.5, 0.5)) / (1.0 + punch) + float2(0.5, 0.5);
+}
+
+float LineAt(float y)
+{
+	return line_center + line_lean * (1.0 - 2.0 * y);
+}
+
+// The shadow the two edges cast on what is seen between them.
+float4 Shadowed(float2 p, float4 scene)
+{
+	float line_x = LineAt(p.y);
+	float from_left = p.x - (line_x - shift);
+	float from_right = (line_x + shift) - p.x;
+	float s = shade * saturate(exp(-max(from_left, 0.0) / 0.045) + exp(-max(from_right, 0.0) / 0.045));
+	return float4(scene.rgb * (1.0 - s), scene.a + (1.0 - scene.a) * s);
+}
+
+// Light along both edges (a thin white core in a coloured halo) and the flash of the hit.
+float4 Lit(float2 p, float4 col)
+{
+	float line_x = LineAt(p.y);
+	float a = abs(p.x - (line_x - shift));
+	float b = abs(p.x - (line_x + shift));
+	float near_edge = min(a, b);
+	float halo = glow * saturate(exp(-near_edge / 0.018) * 0.85);
+	float core = glow * saturate(1.0 - near_edge / 0.0035);
+	float3 rgb = col.rgb + glow_color.rgb * halo + float3(core, core, core) * 0.8;
+	rgb += float3(flash, flash, flash) * col.a;
+	float alpha = saturate(col.a + halo + core);
+	return float4(min(rgb, float3(alpha, alpha, alpha)), alpha);
+}
+
 // The transition: the old scene behind the halves, then the new one.
 float4 Scene(float2 uv)
 {
@@ -83,23 +128,27 @@ float4 Scene(float2 uv)
 
 float4 PSSplit(VertData vert_in) : TARGET
 {
-	return Moving(vert_in.uv, Scene(vert_in.uv));
+	float2 p = Punched(vert_in.uv);
+	return Lit(p, Moving(p, Shadowed(p, Scene(vert_in.uv))));
 }
 
 float4 PSStill(VertData vert_in) : TARGET
 {
-	return Still(vert_in.uv, Scene(vert_in.uv));
+	float2 p = Punched(vert_in.uv);
+	return Lit(p, Still(p, Shadowed(p, Scene(vert_in.uv))));
 }
 
-// The overlay: nothing behind the halves, so only they are written.
+// The overlay: nothing behind the halves, so only they and their light and shadow are written.
 float4 PSOverlay(VertData vert_in) : TARGET
 {
-	return Moving(vert_in.uv, float4(0.0, 0.0, 0.0, 0.0));
+	float2 p = Punched(vert_in.uv);
+	return Lit(p, Moving(p, Shadowed(p, float4(0.0, 0.0, 0.0, 0.0))));
 }
 
 float4 PSOverlayStill(VertData vert_in) : TARGET
 {
-	return Still(vert_in.uv, float4(0.0, 0.0, 0.0, 0.0));
+	float2 p = Punched(vert_in.uv);
+	return Lit(p, Still(p, Shadowed(p, float4(0.0, 0.0, 0.0, 0.0))));
 }
 
 technique DrawStill
