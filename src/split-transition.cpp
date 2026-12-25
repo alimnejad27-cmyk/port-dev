@@ -40,6 +40,8 @@ constexpr Key kKeys[] = {
 	{2.33f, 0.190f}, {2.46f, 0.224f}, {2.53f, 0.288f}, {2.60f, 0.416f}, {2.66f, 0.649f}, {2.73f, 1.000f},
 };
 constexpr float kLength = 2.73f;
+/* Seconds of movement smeared into one picture. */
+constexpr float kShutter = 0.04f;
 
 /* The sound effects: a whoosh as the halves come in, a soft hit as they meet, a whoosh as they leave. */
 constexpr int kSounds = 3;
@@ -53,6 +55,23 @@ constexpr float kOpenAt = 1.78f;
 /* When the halves are seen to meet: the jolt starts here. */
 constexpr float kImpactAt = 0.92f;
 
+/* Speed of a half at key i. Zero where it stops or turns, so the curve never overshoots a pause. */
+float slopeAt(int i)
+{
+	const int n = (int)(sizeof(kKeys) / sizeof(kKeys[0]));
+	const auto secant = [](int k) {
+		return (kKeys[k + 1].off - kKeys[k].off) / (kKeys[k + 1].t - kKeys[k].t);
+	};
+	if (i == 0)
+		return secant(0);
+	if (i == n - 1)
+		return secant(n - 2);
+	const float before = secant(i - 1);
+	const float after = secant(i);
+	return before * after <= 0.0f ? 0.0f : 2.0f * before * after / (before + after);
+}
+
+/* A smooth curve through the keys: straight lines between them would change speed, and blur, in visible steps. */
 float offsetAt(float seconds)
 {
 	const int n = (int)(sizeof(kKeys) / sizeof(kKeys[0]));
@@ -60,8 +79,14 @@ float offsetAt(float seconds)
 		return kKeys[0].off;
 	for (int i = 1; i < n; ++i) {
 		if (seconds <= kKeys[i].t) {
-			const float k = (seconds - kKeys[i - 1].t) / (kKeys[i].t - kKeys[i - 1].t);
-			return kKeys[i - 1].off + (kKeys[i].off - kKeys[i - 1].off) * k;
+			const Key &from = kKeys[i - 1];
+			const Key &to = kKeys[i];
+			const float h = to.t - from.t;
+			const float k = (seconds - from.t) / h;
+			const float k2 = k * k;
+			const float k3 = k2 * k;
+			return (2 * k3 - 3 * k2 + 1) * from.off + (k3 - 2 * k2 + k) * h * slopeAt(i - 1) +
+			       (-2 * k3 + 3 * k2) * to.off + (k3 - k2) * h * slopeAt(i);
 		}
 	}
 	return kKeys[n - 1].off;
@@ -456,8 +481,10 @@ void renderHalves(Data *d, gs_texture_t *a, gs_texture_t *b, float t, uint32_t c
 	const float off = offsetAt(seconds);
 	/* A half that is fully open has moved this share of the canvas width. */
 	const float travel = 0.5f + (float)((kSlant * cy / 2.0 + std::fabs(lineShift)) / cx);
-	/* Motion blur as long as the distance covered in half a frame at 30 fps. */
-	const float blur = std::fabs(off - offsetAt(seconds - 1.0f / 60.0f)) * travel;
+	/* Motion blur: the distance covered around this moment. The shader fades the ends of the streak, so it looks
+	 * about half as long as this. */
+	const float blur =
+		std::fabs(offsetAt(seconds + kShutter / 2.0f) - offsetAt(seconds - kShutter / 2.0f)) * travel;
 
 	const bool previous = gs_framebuffer_srgb_enabled();
 	gs_enable_framebuffer_srgb(true);

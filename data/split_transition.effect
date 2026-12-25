@@ -41,18 +41,21 @@ VertData VSDefault(VertData vert_in)
 // The moving halves over "scene" (premultiplied).
 float4 Moving(float2 uv, float4 scene)
 {
-	// Average 16 positions along the movement, with colour weighted by coverage.
+	// Average positions along the movement, colour weighted by coverage and the middle weighted most, so that the
+	// streak fades out softly instead of ending in a hard copy.
 	float4 left = float4(0.0, 0.0, 0.0, 0.0);
 	float4 right = float4(0.0, 0.0, 0.0, 0.0);
-	for (int i = 0; i < 16; i++) {
-		float d = shift + blur * ((float(i) + 0.5) / 16.0 - 0.5);
+	for (int i = 0; i < 32; i++) {
+		float at = (float(i) + 0.5) / 32.0 - 0.5;
+		float w = 1.0 - abs(at) * 2.0; // the 32 weights add up to 16
+		float d = shift + blur * at;
 		float lx = uv.x + d;
 		float rx = uv.x - d;
 		// No branches: a position outside the picture simply counts as empty.
 		float4 l = tex_left.Sample(tex_sampler, float2(lx, uv.y));
 		float4 r = tex_right.Sample(tex_sampler, float2(rx, uv.y));
-		float la = l.a * step(0.0, lx) * step(lx, 1.0);
-		float ra = r.a * step(0.0, rx) * step(rx, 1.0);
+		float la = l.a * step(0.0, lx) * step(lx, 1.0) * w;
+		float ra = r.a * step(0.0, rx) * step(rx, 1.0) * w;
 		left += float4(l.rgb * la, la);
 		right += float4(r.rgb * ra, ra);
 	}
@@ -109,7 +112,9 @@ float4 Lit(float2 p, float4 col)
 {
 	float line_x = LineAt(p.y);
 	float near_edge = min(abs(p.x - (line_x - shift)), abs(p.x - (line_x + shift)));
-	float edge = glow * saturate(2.0 - near_edge / 0.0018);
+	// While the edge moves, the line is smeared with it: wider and fainter.
+	float reach = 0.0018 + blur * 0.25;
+	float edge = glow * saturate((reach + 0.0018 - near_edge) / reach) * sqrt(0.0018 / reach);
 	return float4(col.rgb * (1.0 - edge) + glow_color.rgb * edge, col.a * (1.0 - edge) + edge);
 }
 
