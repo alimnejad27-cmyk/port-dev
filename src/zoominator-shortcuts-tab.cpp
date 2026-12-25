@@ -1,5 +1,5 @@
-/* The "Keys" tab of the settings window: every key used while recording is set here. Those of OBS (countdown,
- * stop, titles, split overlay, outro) are written straight into OBS; the plugin's own are the same settings as on
+/* The "Keys" tab of the settings window: every key used while recording is set here. Those of OBS (start / stop,
+ * pause, titles, split overlay, outro) are written straight into OBS; the plugin's own are the same settings as on
  * the other tabs. */
 #include "zoominator-internal.hpp"
 
@@ -33,7 +33,7 @@ struct ObsAction {
 
 constexpr ObsAction kObsActions[] = {
 	{"zoominator.countdown_record", "Reels.Keys.Countdown", Qt::Key_9},
-	{"OBSBasic.StopRecording", "Reels.Keys.Stop", Qt::Key_0},
+	{"zoominator.pause_record", "Reels.Keys.Pause", Qt::Key_8},
 	{"zoominator_titles.next", "Title.Next", Qt::Key_1},
 	{"zoominator_titles.previous", "Title.Previous", Qt::Key_2},
 	{"zoominator_titles.hide", "Title.Hide", Qt::Key_3},
@@ -199,29 +199,23 @@ QKeySequence boundKey(obs_hotkey_id id)
 	return finder.key;
 }
 
-/* OBS reads its own hotkeys back from the profile, and writes them there only from its Settings window. */
-void saveStopKey(const obs_key_combination_t *combo)
+/* OBS's own Stop Recording key must not be the start / stop key too: it would stop, and the press would then
+ * start a new countdown. OBS reads its own hotkeys back from the profile, so it is removed there as well. */
+void freeStopKey(const QKeySequence &seq)
 {
-	config_t *profile = obs_frontend_get_profile_config();
-	if (!profile)
-		return;
-	obs_data_t *data = obs_data_create();
-	obs_data_array_t *bindings = obs_data_array_create();
-	if (combo) {
-		obs_data_t *binding = obs_data_create();
-		obs_data_set_string(binding, "key", obs_key_to_name(combo->key));
-		obs_data_set_bool(binding, "control", (combo->modifiers & INTERACT_CONTROL_KEY) != 0);
-		obs_data_set_bool(binding, "alt", (combo->modifiers & INTERACT_ALT_KEY) != 0);
-		obs_data_set_bool(binding, "shift", (combo->modifiers & INTERACT_SHIFT_KEY) != 0);
-		obs_data_set_bool(binding, "command", (combo->modifiers & INTERACT_COMMAND_KEY) != 0);
-		obs_data_array_push_back(bindings, binding);
-		obs_data_release(binding);
+	bool removed = false;
+	for (obs_hotkey_id id : findHotkeys("OBSBasic.StopRecording")) {
+		if (boundKey(id) != seq)
+			continue;
+		obs_key_combination_t none = {0, OBS_KEY_NONE};
+		obs_hotkey_load_bindings(id, &none, 0);
+		removed = true;
 	}
-	obs_data_set_array(data, "bindings", bindings);
-	config_set_string(profile, "Hotkeys", "OBSBasic.StopRecording", obs_data_get_json(data));
-	config_save(profile);
-	obs_data_array_release(bindings);
-	obs_data_release(data);
+	config_t *profile = removed ? obs_frontend_get_profile_config() : nullptr;
+	if (profile) {
+		config_set_string(profile, "Hotkeys", "OBSBasic.StopRecording", "{\"bindings\":[]}");
+		config_save(profile);
+	}
 }
 
 /* Replaces the keys of an action; an empty sequence removes them. */
@@ -233,9 +227,9 @@ bool bindObs(const ObsAction &action, const QKeySequence &seq)
 	const size_t count = seq.isEmpty() ? 0 : 1;
 	for (obs_hotkey_id id : findHotkeys(action.hotkey))
 		obs_hotkey_load_bindings(id, &combo, count);
-	if (strcmp(action.hotkey, "OBSBasic.StopRecording") == 0)
-		saveStopKey(count ? &combo : nullptr);
-	obs_frontend_save(); /* the sources' and the countdown's keys are saved with the scene collection */
+	if (count && strcmp(action.hotkey, "zoominator.countdown_record") == 0)
+		freeStopKey(seq);
+	obs_frontend_save(); /* the sources' and the recording keys are saved with the scene collection */
 	return true;
 }
 
