@@ -7,6 +7,7 @@
 #include "tilt-filter.hpp"
 #include "dim-mask-filter.hpp"
 #include "split-transition.hpp"
+#include "title-source.hpp"
 #include <obs-module.h>
 #include <obs-frontend-api.h>
 
@@ -39,6 +40,7 @@ bool obs_module_load(void)
 	zoominator_keys::registerSource();
 	zoominator_camring::registerFilter();
 	zoominator_split::registerTransition();
+	zoominator_titles::registerSource();
 	ZoominatorController::instance().initialize();
 
 	obs_frontend_add_tools_menu_item(obs_module_text("Menu.Tools.Zoominator"), open_dialog_cb, nullptr);

@@ -1,0 +1,40 @@
+// Zoominator feature title: the painted card, faded by "opacity". The output is premultiplied.
+
+uniform float4x4 ViewProj;
+uniform texture2d image;
+uniform float opacity;
+
+sampler_state tex_sampler {
+	Filter   = Linear;
+	AddressU = Clamp;
+	AddressV = Clamp;
+};
+
+struct VertData {
+	float4 pos : POSITION;
+	float2 uv  : TEXCOORD0;
+};
+
+VertData VSDefault(VertData vert_in)
+{
+	VertData vert_out;
+	vert_out.pos = mul(float4(vert_in.pos.xyz, 1.0), ViewProj);
+	vert_out.uv = vert_in.uv;
+	return vert_out;
+}
+
+float4 PSTitle(VertData vert_in) : TARGET
+{
+	float4 c = image.Sample(tex_sampler, vert_in.uv);
+	float a = c.a * opacity;
+	return float4(c.rgb * a, a);
+}
+
+technique Draw
+{
+	pass
+	{
+		vertex_shader = VSDefault(vert_in);
+		pixel_shader  = PSTitle(vert_in);
+	}
+}

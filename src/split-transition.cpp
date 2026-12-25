@@ -4,8 +4,6 @@
 
 #include <QColor>
 #include <QFont>
-#include <QFontDatabase>
-#include <QHash>
 #include <QImage>
 #include <QPainter>
 #include <QPainterPath>
@@ -17,6 +15,7 @@
 #include <cmath>
 #include <mutex>
 
+#include "paint-helpers.hpp"
 #include "plugin-support.h"
 
 namespace zoominator_split {
@@ -109,33 +108,6 @@ struct Data {
 	obs_hotkey_id hotkey = OBS_INVALID_HOTKEY_ID;
 };
 
-QColor fromObs(long long abgr)
-{
-	const uint32_t v = (uint32_t)abgr;
-	return QColor(v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF);
-}
-
-QString familyOf(const QString &file)
-{
-	/* Each font file is registered once; adding it again would pile up copies. */
-	static std::mutex fontMutex;
-	static QHash<QString, int> loaded;
-	std::lock_guard<std::mutex> lock(fontMutex);
-	int id = loaded.value(file, -1);
-	if (id < 0) {
-		id = QFontDatabase::addApplicationFont(file);
-		if (id >= 0)
-			loaded.insert(file, id);
-	}
-	const QStringList families = id < 0 ? QStringList() : QFontDatabase::applicationFontFamilies(id);
-	if (families.isEmpty()) {
-		obs_log(LOG_WARNING, "[Zoominator] split transition: could not load font %s",
-			file.toUtf8().constData());
-		return QString();
-	}
-	return families.first();
-}
-
 /* The word as an outline, baseline at y = 0. */
 QPainterPath wordPath(const QString &family, const QString &text, double pixelSize)
 {
@@ -191,7 +163,7 @@ QImage halfImage(int w, int h, double cx, bool right, const QColor &box, const Q
 void buildImages(Data *d, int w, int h)
 {
 	const Style &s = d->style;
-	const QString family = familyOf(s.fontFile);
+	const QString family = fontFamilyOfFile(s.fontFile);
 
 	/* Fit the wider word into its half; a tall canvas has less width to spare, so it may use more of it. */
 	const double maxWidth = w * (h > w ? 0.44 : 0.38);
@@ -345,10 +317,10 @@ void update(void *data, obs_data_t *settings)
 	Style s;
 	s.rightText = QString::fromUtf8(obs_data_get_string(settings, "right_text"));
 	s.leftText = QString::fromUtf8(obs_data_get_string(settings, "left_text"));
-	s.rightBox = fromObs(obs_data_get_int(settings, "right_box"));
-	s.rightInk = fromObs(obs_data_get_int(settings, "right_ink"));
-	s.leftBox = fromObs(obs_data_get_int(settings, "left_box"));
-	s.leftInk = fromObs(obs_data_get_int(settings, "left_ink"));
+	s.rightBox = colorFromObs(obs_data_get_int(settings, "right_box"));
+	s.rightInk = colorFromObs(obs_data_get_int(settings, "right_ink"));
+	s.leftBox = colorFromObs(obs_data_get_int(settings, "left_box"));
+	s.leftInk = colorFromObs(obs_data_get_int(settings, "left_ink"));
 	s.textScale = (double)obs_data_get_int(settings, "text_scale") / 100.0;
 
 	s.fontFile = QString::fromUtf8(obs_data_get_string(settings, "font_file"));

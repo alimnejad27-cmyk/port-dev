@@ -67,6 +67,9 @@ target_sources(
     src/dim-mask-filter.hpp
     src/split-transition.cpp
     src/split-transition.hpp
+    src/title-source.cpp
+    src/title-source.hpp
+    src/paint-helpers.hpp
     src/tilt-filter.cpp
     src/tilt-filter.hpp
     src/plugin-main.cpp
