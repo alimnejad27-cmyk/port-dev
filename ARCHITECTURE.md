@@ -48,6 +48,7 @@ over several files so each can be read on its own.
 | `zoominator-triggers.cpp` | What a trigger does: start/stop zoom, automatic mode, pause, follow toggle |
 | `zoominator-hotkeys.cpp` | Key sequences -> virtual keys; builds trigger state from settings |
 | `zoominator-dialog.cpp/.hpp` | The settings window |
+| `zoominator-reels-tab.cpp` | The settings window's Reels tab: add, open and try the Reels sources |
 | `zoominator-internal.hpp` | Shared includes and small helpers for the files above |
 | `focus-blur-filter.cpp/.hpp` | Self-contained OBS filter (shader in `data/focus_blur.effect`) |
 | `caret-locator.cpp/.hpp` | Self-contained text caret finder (Windows) |
