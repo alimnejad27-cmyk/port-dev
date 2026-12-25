@@ -373,6 +373,8 @@ void ZoominatorController::initialize()
 	registerCountdownHotkey();
 	zoominator_caret::start();
 	QTimer::singleShot(1500, this, [this]() {
+		if (shuttingDown)
+			return;
 		installHooks();
 		installRecordButtonFilter();
 		/* Idle focus, the frame and idle 3D tilt are driven by the main tick, which
@@ -380,11 +382,21 @@ void ZoominatorController::initialize()
 		refreshIdleFocusTicking();
 	});
 	QTimer::singleShot(3000, this, [this]() { requestRecoveryRestore(); });
-	QTimer::singleShot(5000, this, [this]() { cleanup_legacy_marker_items_all_scenes(mk.source); });
+	QTimer::singleShot(5000, this, [this]() {
+		if (!shuttingDown)
+			cleanup_legacy_marker_items_all_scenes(mk.source);
+	});
 }
 
+/* Runs when OBS announces that it is exiting, while its sources and frontend still exist; obs_module_unload calls it
+ * again, which then does nothing. */
 void ZoominatorController::shutdown()
 {
+	if (shuttingDown)
+		return;
+	/* First: closing the settings window applies it, which would attach filters and hooks again. */
+	if (dialog)
+		dialog->close();
 	shuttingDown = true;
 	/* Must come first: obs_remove_tick_callback blocks until any in-flight tick
 	 * returns, so after this the graphics thread can no longer touch our state
@@ -431,8 +443,18 @@ void ZoominatorController::shutdown()
 	}
 	if (staleRef)
 		obs_source_release(staleRef);
-	if (dialog)
-		dialog->close();
+	releaseHelperSources();
+}
+
+/* The plugin holds one reference to each source and filter it created; the scenes hold their own. */
+void ZoominatorController::releaseHelperSources()
+{
+	obs_source_t **helpers[] = {&mk.source,      &mk.filter,      &focusRt.source,      &focusRt.filter,
+				    &frameRt.source, &guideRt.source, &cursorRingRt.source, &keysRt.source};
+	for (obs_source_t **helper : helpers) {
+		obs_source_release(*helper);
+		*helper = nullptr;
+	}
 }
 
 void ZoominatorController::showDialog()
