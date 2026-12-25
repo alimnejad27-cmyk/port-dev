@@ -262,6 +262,8 @@ void ZoominatorDialog::buildUi()
 
 	buildRecordTab();
 
+	buildReelsTab();
+
 	buildPresetsTab();
 
 	buildSourcesTab();
