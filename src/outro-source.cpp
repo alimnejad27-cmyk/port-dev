@@ -75,9 +75,9 @@ struct Data {
 	obs_hotkey_id hotkey = OBS_INVALID_HOTKEY_ID;
 };
 
-/* Text centred on as few lines as fit maxWidth, optionally on a pill of the given colour. */
+/* Text centred on as few lines as fit maxWidth, optionally on a button of the given colour. */
 QImage paintText(const QString &family, const QString &text, double pixelSize, double maxWidth, const QColor &ink,
-		 const QColor &pill)
+		 const QColor &box)
 {
 	QFont font(family);
 	font.setPixelSize(std::max(1, (int)std::lround(pixelSize)));
@@ -100,19 +100,21 @@ QImage paintText(const QString &family, const QString &text, double pixelSize, d
 	}
 
 	const double lineHeight = pixelSize * 1.6;
-	const double padX = pill.isValid() ? pixelSize * 1.1 : pixelSize * 0.2;
-	const double padY = pill.isValid() ? pixelSize * 0.3 : 0.0;
-	const double w = widest + 2.0 * padX;
+	const double padX = box.isValid() ? pixelSize * 1.2 : pixelSize * 0.2;
+	const double padY = box.isValid() ? pixelSize * 0.4 : 0.0;
 	const double h = lineHeight * std::max<qsizetype>(1, paths.size()) + 2.0 * padY;
+	/* The button's ends lean like the split overlay's dividing line. */
+	const double lean = box.isValid() ? h * 0.232 : 0.0;
+	const double w = widest + 2.0 * padX + lean;
 
 	QImage image((int)std::ceil(w), (int)std::ceil(h), QImage::Format_ARGB32_Premultiplied);
 	image.fill(Qt::transparent);
 	QPainter p(&image);
 	p.setRenderHint(QPainter::Antialiasing);
 	p.setPen(Qt::NoPen);
-	if (pill.isValid()) {
-		p.setBrush(pill);
-		p.drawRoundedRect(QRectF(0, 0, w, h), h / 2.0, h / 2.0);
+	if (box.isValid()) {
+		p.setBrush(box);
+		p.drawPolygon(QPolygonF({{lean, 0.0}, {w, 0.0}, {w - lean, h}, {0.0, h}}));
 	}
 	p.setBrush(ink);
 	for (int i = 0; i < paths.size(); ++i) {
@@ -199,7 +201,7 @@ void buildTextures(Data *d, int cw, int ch)
 			d->tops[i] = 0.0f;
 		} else {
 			d->tops[i] = (float)y;
-			y += images[i].height() + base * (i == Line ? 0.030 : 0.008);
+			y += images[i].height() + base * (i == Line ? 0.030 : i == Button ? 0.022 : 0.008);
 		}
 	}
 	d->canvasW = cw;
