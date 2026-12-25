@@ -44,6 +44,7 @@ void signal_handler_disconnect(struct signal_handler *handler, const char *signa
 #include <QPushButton>
 #include <QScreen>
 #include <QScrollArea>
+#include <QTabBar>
 #include <QSet>
 #include <QSlider>
 #include <QSpinBox>
@@ -203,15 +204,15 @@ ZoominatorDialog::ZoominatorDialog(QWidget *parent) : QDialog(parent)
 
 	buildUi();
 
-	int width = 700;
+	int width = 840;
 	int height = 640;
 	if (QScreen *screen = QGuiApplication::primaryScreen()) {
 		const QRect avail = screen->availableGeometry();
 		width = (std::min)(width, avail.width() - 40);
 		height = (std::min)(height, avail.height() - 40);
 	}
-	/* Narrower than this and the tabs no longer fit side by side. */
-	setMinimumSize((std::min)(520, width), (std::min)(360, height));
+	/* Narrower than this the pages get cramped beside the list. */
+	setMinimumSize((std::min)(720, width), (std::min)(360, height));
 	resize(width, height);
 
 	obs_frontend_add_event_callback(frontend_event_cb, this);
@@ -271,7 +272,31 @@ void ZoominatorDialog::buildUi()
 
 	buildSourcesTab();
 
-	root->addWidget(tabWidget, 1);
+	/* The pages are chosen from a list at the side, so all of them are always in reach: a row of tabs that
+	 * did not fit hid some behind two small arrows. */
+	tabWidget->tabBar()->hide();
+	auto *nav = new QListWidget(this);
+	for (int i = 0; i < tabWidget->count(); ++i) {
+		auto *entry = new QListWidgetItem(tabWidget->tabText(i), nav);
+		entry->setSizeHint(QSize(0, nav->fontMetrics().height() + 18));
+	}
+	nav->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+	/* Wide enough for the longest name in the theme's font; names must never be shortened to "...". */
+	nav->ensurePolished();
+	int widest = 0;
+	for (int i = 0; i < tabWidget->count(); ++i)
+		widest = (std::max)(widest, nav->fontMetrics().horizontalAdvance(tabWidget->tabText(i)));
+	nav->setTextElideMode(Qt::ElideNone);
+	nav->setFixedWidth(widest + 56);
+	nav->setCurrentRow(tabWidget->currentIndex());
+	connect(nav, &QListWidget::currentRowChanged, tabWidget, &QTabWidget::setCurrentIndex);
+	connect(tabWidget, &QTabWidget::currentChanged, nav, [nav](int index) { nav->setCurrentRow(index); });
+
+	auto *pages = new QHBoxLayout;
+	pages->setSpacing(8);
+	pages->addWidget(nav);
+	pages->addWidget(tabWidget, 1);
+	root->addLayout(pages, 1);
 
 	lblStatus = new QLabel(this);
 	lblStatus->setWordWrap(true);
