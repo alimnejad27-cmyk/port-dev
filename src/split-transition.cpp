@@ -50,7 +50,7 @@ constexpr uint32_t kSoundChannel[kSounds] = {55, 56, 57};
 /* When the hit and the opening sound start, in seconds of the reference timing. */
 constexpr float kHitAt = 0.90f;
 constexpr float kOpenAt = 1.78f;
-/* When the halves are seen to meet: the flash and the jolt start here. */
+/* When the halves are seen to meet: the jolt starts here. */
 constexpr float kImpactAt = 0.92f;
 
 float offsetAt(float seconds)
@@ -91,7 +91,7 @@ struct Data {
 	gs_eparam_t *pA = nullptr, *pB = nullptr, *pLeft = nullptr, *pRight = nullptr;
 	gs_eparam_t *pShowB = nullptr, *pShift = nullptr, *pBlur = nullptr;
 	gs_eparam_t *pLineCenter = nullptr, *pLineLean = nullptr, *pGlowColor = nullptr, *pGlow = nullptr;
-	gs_eparam_t *pShade = nullptr, *pFlash = nullptr, *pPunch = nullptr;
+	gs_eparam_t *pShade = nullptr, *pPunch = nullptr;
 
 	std::atomic<bool> glowOn{true}, impactOn{true}, shadowOn{true};
 	std::atomic<uint32_t> glowColor{0xFF29A6EB};
@@ -399,7 +399,6 @@ void *create(obs_data_t *settings, obs_source_t *source)
 	d->pGlowColor = gs_effect_get_param_by_name(effect, "glow_color");
 	d->pGlow = gs_effect_get_param_by_name(effect, "glow");
 	d->pShade = gs_effect_get_param_by_name(effect, "shade");
-	d->pFlash = gs_effect_get_param_by_name(effect, "flash");
 	d->pPunch = gs_effect_get_param_by_name(effect, "punch");
 	update(d, settings);
 	return d;
@@ -469,21 +468,19 @@ void renderHalves(Data *d, gs_texture_t *a, gs_texture_t *b, float t, uint32_t c
 	}
 	gs_effect_set_texture_srgb(d->pLeft, d->texLeft);
 	gs_effect_set_texture_srgb(d->pRight, d->texRight);
-	/* Edge light: strong while the edges move, calmer while closed, and nothing while they are off screen. */
+	/* Nothing is drawn along the edges while they are off screen. */
 	const float open = off * travel;
 	const float onScreen = std::clamp((travel - open) / 0.15f, 0.0f, 1.0f);
 	const float since = seconds - kImpactAt;
 	const float hit = d->impactOn && since >= 0.0f ? std::exp(-since / 0.10f) : 0.0f;
-	const float light = d->glowOn ? onScreen * std::min(1.0f, (off > 0.001f ? 0.9f : 0.5f) + 0.5f * hit) : 0.0f;
 	vec4 glowColor;
 	vec4_from_rgba_srgb(&glowColor, d->glowColor.load());
 	gs_effect_set_float(d->pLineCenter, (float)(0.5 + lineShift / cx));
 	gs_effect_set_float(d->pLineLean, (float)(kSlant * cy / 2.0 / cx));
 	gs_effect_set_vec4(d->pGlowColor, &glowColor);
-	gs_effect_set_float(d->pGlow, light);
+	gs_effect_set_float(d->pGlow, d->glowOn ? onScreen : 0.0f);
 	gs_effect_set_float(d->pShade, d->shadowOn ? 0.7f * onScreen : 0.0f);
-	gs_effect_set_float(d->pFlash, 0.12f * hit);
-	gs_effect_set_float(d->pPunch, 0.035f * hit);
+	gs_effect_set_float(d->pPunch, 0.015f * hit);
 	/* The scene changes while the screen is completely covered. */
 	gs_effect_set_float(d->pShowB, t >= 0.5f ? 1.0f : 0.0f);
 	gs_effect_set_float(d->pShift, off * travel);

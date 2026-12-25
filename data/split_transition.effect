@@ -15,9 +15,8 @@ uniform float blur;
 uniform float line_center;
 uniform float line_lean;
 uniform float4 glow_color; // linear
-uniform float glow;        // strength of the light along the edges, 0 = none
+uniform float glow;        // opacity of the thin line along the edges, 0 = none
 uniform float shade;       // strength of the shadow the halves cast into the gap, 0 = none
-uniform float flash;       // white flash when the halves meet
 uniform float punch;       // the halves jump this much larger when they meet
 
 sampler_state tex_sampler {
@@ -105,19 +104,13 @@ float4 Shadowed(float2 p, float4 scene)
 	return float4(scene.rgb * (1.0 - s), scene.a + (1.0 - scene.a) * s);
 }
 
-// Light along both edges (a thin white core in a coloured halo) and the flash of the hit.
+// A thin clean line in the chosen colour along both edges.
 float4 Lit(float2 p, float4 col)
 {
 	float line_x = LineAt(p.y);
-	float a = abs(p.x - (line_x - shift));
-	float b = abs(p.x - (line_x + shift));
-	float near_edge = min(a, b);
-	float halo = glow * saturate(exp(-near_edge / 0.018) * 0.85);
-	float core = glow * saturate(1.0 - near_edge / 0.0035);
-	float3 rgb = col.rgb + glow_color.rgb * halo + float3(core, core, core) * 0.8;
-	rgb += float3(flash, flash, flash) * col.a;
-	float alpha = saturate(col.a + halo + core);
-	return float4(min(rgb, float3(alpha, alpha, alpha)), alpha);
+	float near_edge = min(abs(p.x - (line_x - shift)), abs(p.x - (line_x + shift)));
+	float edge = glow * saturate(2.0 - near_edge / 0.0018);
+	return float4(col.rgb * (1.0 - edge) + glow_color.rgb * edge, col.a * (1.0 - edge) + edge);
 }
 
 // The transition: the old scene behind the halves, then the new one.
