@@ -6,7 +6,9 @@
 
 #include <QColor>
 #include <QFontDatabase>
+#include <QFontMetricsF>
 #include <QHash>
+#include <QRegularExpression>
 #include <QString>
 #include <QStringList>
 
@@ -40,4 +42,24 @@ inline QString fontFamilyOfFile(const QString &file)
 		return QString();
 	}
 	return families.first();
+}
+
+/* The words of a text in as few lines as fit maxWidth. */
+inline QStringList wrapWords(const QFontMetricsF &metrics, const QString &text, double maxWidth)
+{
+	QStringList lines;
+	QString line;
+	const auto words = text.split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
+	for (const QString &word : words) {
+		const QString longer = line.isEmpty() ? word : line + QLatin1Char(' ') + word;
+		if (!line.isEmpty() && metrics.horizontalAdvance(longer) > maxWidth) {
+			lines << line;
+			line = word;
+		} else {
+			line = longer;
+		}
+	}
+	if (!line.isEmpty())
+		lines << line;
+	return lines;
 }

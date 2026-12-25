@@ -613,9 +613,17 @@ bool overlayPlayClicked(obs_properties_t *, obs_property_t *, void *data)
 	return false;
 }
 
+/* Lets the outro start the animation. */
+void overlayPlayProc(void *data, calldata_t *)
+{
+	static_cast<Data *>(data)->playRequested = true;
+}
+
 void *overlayCreate(obs_data_t *settings, obs_source_t *source)
 {
 	auto *d = static_cast<Data *>(create(settings, source));
+	if (d)
+		proc_handler_add(obs_source_get_proc_handler(source), "void play()", overlayPlayProc, d);
 	if (d)
 		d->hotkey = obs_hotkey_register_source(source, "zoominator_split_overlay.play",
 						       obs_module_text("Split.Play"), overlayHotkey, d);

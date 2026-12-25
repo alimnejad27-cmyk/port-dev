@@ -76,7 +76,7 @@ void ZoominatorController::refreshCamRing()
  * a webcam dragged in OBS stays where it was dropped until the next change. */
 void ZoominatorController::applyCamLayout(obs_scene_t *scene, double progress, bool force)
 {
-	if (!scene || !cam.layoutEnabled || !cam.ringEnabled || cam.sourceName.isEmpty())
+	if (!scene || !cam.layoutEnabled || !cam.ringEnabled || cam.sourceName.isEmpty() || zoominator_outro::active)
 		return;
 
 	obs_source_t *src = obs_get_source_by_name(cam.sourceName.toUtf8().constData());

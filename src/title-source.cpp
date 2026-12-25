@@ -6,7 +6,6 @@
 #include <QImage>
 #include <QPainter>
 #include <QPainterPath>
-#include <QRegularExpression>
 #include <QString>
 #include <QStringList>
 
@@ -65,26 +64,6 @@ struct Data {
 
 	obs_hotkey_id keys[3] = {OBS_INVALID_HOTKEY_ID, OBS_INVALID_HOTKEY_ID, OBS_INVALID_HOTKEY_ID};
 };
-
-/* The words of a title in as few lines as fit maxWidth. */
-QStringList wrapWords(const QFontMetricsF &metrics, const QString &text, double maxWidth)
-{
-	QStringList lines;
-	QString line;
-	const auto words = text.split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
-	for (const QString &word : words) {
-		const QString longer = line.isEmpty() ? word : line + QLatin1Char(' ') + word;
-		if (!line.isEmpty() && metrics.horizontalAdvance(longer) > maxWidth) {
-			lines << line;
-			line = word;
-		} else {
-			line = longer;
-		}
-	}
-	if (!line.isEmpty())
-		lines << line;
-	return lines;
-}
 
 /* The card with its shadow, only as large as it needs to be. */
 QImage paintCard(const Style &s, const QString &title, int canvasW, int canvasH)
