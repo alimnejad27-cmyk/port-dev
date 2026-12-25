@@ -14,6 +14,7 @@
 #include "key-display-source.hpp"
 #include "cam-ring-filter.hpp"
 #include "caret-locator.hpp"
+#include "outro-source.hpp"
 
 #include <obs-frontend-api.h>
 #include <obs.h>
@@ -258,13 +259,17 @@ inline bool is_top_overlay(obs_sceneitem_t *item)
 		return true;
 	return id && (strcmp(id, "zoominator_cursorfx") == 0 || strcmp(id, "zoominator_keys") == 0 ||
 		      strcmp(id, "zoominator_guide") == 0 || strcmp(id, "zoominator_split_overlay") == 0 ||
-		      strcmp(id, "zoominator_titles") == 0);
+		      strcmp(id, "zoominator_titles") == 0 || strcmp(id, "zoominator_outro") == 0);
 }
 
 /* Raises a plugin layer only when something else covers it, so the layers never push each other around
  * (every move shows up in OBS's source list). A split overlay or titles the user keeps on top stay on top. */
 inline void keep_overlay_on_top(obs_scene_t *scene, obs_sceneitem_t *item, bool fresh)
 {
+	/* The closing shot covers everything on purpose. */
+	if (zoominator_outro::active)
+		return;
+
 	std::vector<obs_sceneitem_t *> order; /* bottom to top */
 	obs_scene_enum_items(
 		scene,

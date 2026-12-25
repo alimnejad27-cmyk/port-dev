@@ -70,6 +70,8 @@ target_sources(
     src/title-source.cpp
     src/title-source.hpp
     src/paint-helpers.hpp
+    src/outro-source.cpp
+    src/outro-source.hpp
     src/tilt-filter.cpp
     src/tilt-filter.hpp
     src/plugin-main.cpp
