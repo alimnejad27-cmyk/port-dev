@@ -75,21 +75,7 @@ void ZoominatorController::refreshCursorRing()
 		fresh = true;
 	}
 
-	/* On top of everything. The safe-zone guide also wants the top, so while it is shown the ring may sit just
-	 * below it; otherwise the two would swap places forever. Moved only when needed, since every move shows up
-	 * in OBS's source list. */
-	int count = 0;
-	obs_scene_enum_items(
-		scene,
-		[](obs_scene_t *, obs_sceneitem_t *, void *param) {
-			++*static_cast<int *>(param);
-			return true;
-		},
-		&count);
-	const int pos = (int)obs_sceneitem_get_order_position(item);
-	const int lowest = count - std::max(1, overlayCount());
-	if (fresh || pos < lowest)
-		obs_sceneitem_set_order(item, OBS_ORDER_MOVE_TOP);
+	keep_overlay_on_top(scene, item, fresh);
 
 	if (!obs_sceneitem_visible(item))
 		obs_sceneitem_set_visible(item, true);

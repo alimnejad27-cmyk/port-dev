@@ -78,7 +78,6 @@ static void normalize_marker_scene_item(obs_sceneitem_t *item)
 
 	obs_sceneitem_set_locked(item, true);
 	obs_sceneitem_set_visible(item, true);
-	obs_sceneitem_set_order(item, OBS_ORDER_MOVE_TOP);
 }
 
 /* Drawn larger when the halo grows with the zoom, so it stays sharp. */
@@ -225,6 +224,7 @@ obs_sceneitem_t *ZoominatorController::ensureMarkerItem(obs_scene_t *scene)
 	obs_scene_enum_items(scene, Finder::enum_cb, &finder);
 	if (finder.found) {
 		normalize_marker_scene_item(finder.found);
+		keep_overlay_on_top(scene, finder.found, false);
 		return finder.found;
 	}
 
@@ -233,6 +233,7 @@ obs_sceneitem_t *ZoominatorController::ensureMarkerItem(obs_scene_t *scene)
 		return nullptr;
 
 	normalize_marker_scene_item(item);
+	keep_overlay_on_top(scene, item, true);
 	return item;
 }
 
@@ -445,6 +446,5 @@ void ZoominatorController::updateMarkerPosition(obs_scene_t *scene, double x, do
 
 	if (!obs_sceneitem_visible(item)) {
 		obs_sceneitem_set_visible(item, true);
-		obs_sceneitem_set_order(item, OBS_ORDER_MOVE_TOP);
 	}
 }
