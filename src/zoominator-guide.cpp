@@ -60,18 +60,7 @@ void ZoominatorController::refreshGuide()
 		fresh = true;
 	}
 
-	/* On top of everything so the tint is seen over the content. Moved only when it is not already there,
-	 * since every move shows up in OBS's source list. */
-	int count = 0;
-	obs_scene_enum_items(
-		scene,
-		[](obs_scene_t *, obs_sceneitem_t *, void *param) {
-			++*static_cast<int *>(param);
-			return true;
-		},
-		&count);
-	if (fresh || (int)obs_sceneitem_get_order_position(item) < count - overlayCount())
-		obs_sceneitem_set_order(item, OBS_ORDER_MOVE_TOP);
+	keep_overlay_on_top(scene, item, fresh);
 
 	if (!obs_sceneitem_visible(item))
 		obs_sceneitem_set_visible(item, true);

@@ -172,18 +172,9 @@ void ZoominatorController::refreshKeyDisplay()
 		obs_sceneitem_set_locked(item, true);
 		fresh = true;
 	}
-	keysRt.shown = true; /* counts as an overlay from here on, so the others make room */
+	keysRt.shown = true;
 
-	int count = 0;
-	obs_scene_enum_items(
-		scene,
-		[](obs_scene_t *, obs_sceneitem_t *, void *param) {
-			++*static_cast<int *>(param);
-			return true;
-		},
-		&count);
-	if (fresh || (int)obs_sceneitem_get_order_position(item) < count - overlayCount())
-		obs_sceneitem_set_order(item, OBS_ORDER_MOVE_TOP);
+	keep_overlay_on_top(scene, item, fresh);
 
 	if (!obs_sceneitem_visible(item))
 		obs_sceneitem_set_visible(item, true);

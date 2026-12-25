@@ -775,11 +775,6 @@ private:
 		qint64 syncMs = 0;
 	} tiltRt;
 	void publishDimSheet(); /* main thread, not zoomed: the screen's resting rectangle for the dim mask */
-	/* How many of the overlay items (guide, cursor ring, key display) are in the scene; they share the top of it. */
-	int overlayCount() const
-	{
-		return (guideRt.shown ? 1 : 0) + (cursorRingRt.shown ? 1 : 0) + (keysRt.shown ? 1 : 0);
-	}
 	/* A global key and the modifiers it needs, ready for the hook procs. */
 	struct HotkeyBinding {
 		int vk = 0;
