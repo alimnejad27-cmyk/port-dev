@@ -44,7 +44,7 @@ over several files so each can be read on its own.
 | `split-transition.cpp/.hpp`, `data/split_transition.effect` | Split screen effect, registered twice: as a scene transition and as an overlay source (hotkey / Play button) |
 | `glass.cpp`, `data/glass_blur.effect` | The blurred backdrop behind the glass of the split and outro. |
 | `title-source.cpp/.hpp`, `data/title.effect` | Feature titles: a source showing one card at a time from a list (hotkeys / buttons); shares `paint-helpers.hpp` with the split effect |
-| `outro-source.cpp/.hpp` | Outro: closing shot started by a hotkey; reorders the scene behind the split overlay, enlarges the webcam and paints the message. `zoominator_outro::active` pauses the layer ordering and the webcam layout |
+| `outro-source.cpp/.hpp`, `data/outro.effect` | Outro: closing shot started by a hotkey; reorders the scene behind the split overlay, enlarges the webcam and paints the message. `zoominator_outro::active` pauses the layer ordering and the webcam layout |
 | `zoominator-input.cpp` | Global keyboard/mouse hooks (per platform) and install/uninstall |
 | `zoominator-triggers.cpp` | What a trigger does: start/stop zoom, automatic mode, pause, follow toggle |
 | `zoominator-hotkeys.cpp` | Key sequences -> virtual keys; builds trigger state from settings |

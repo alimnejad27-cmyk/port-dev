@@ -1,4 +1,5 @@
 #include "outro-source.hpp"
+#include "glass.hpp"
 
 #include <obs-module.h>
 #include <obs-frontend-api.h>
@@ -30,11 +31,9 @@ constexpr const char *kId = "zoominator_outro";
 constexpr const char *kSplitId = "zoominator_split_overlay";
 /* The split halves cover the screen from 0.95 s to 1.73 s of their 2.73 s: the change happens in between. */
 constexpr double kSwitchShare = 1.05 / 2.73;
-/* How far the slanted edges move per pixel, as in the split overlay. */
-constexpr double kLean = 0.232;
 
-/* The background and the four pieces of the message, in the order they appear. */
-enum Piece { Background, Headline, Line, Button, Handle, PieceCount };
+/* The pieces of the message, in the order they appear. */
+enum Piece { Headline, Line, Button, Handle, PieceCount };
 
 struct Look {
 	QString headline, line, button, handle;
@@ -55,6 +54,8 @@ struct Data {
 	obs_source_t *context = nullptr;
 	gs_effect_t *effect = nullptr;
 	gs_eparam_t *pImage = nullptr, *pOpacity = nullptr;
+	gs_effect_t *glass = nullptr;        /* outro.effect */
+	zoominator_glass::Backdrop backdrop; /* graphics thread only */
 
 	std::mutex mutex; /* guards look, dirty and the canvas size */
 	Look look;
@@ -66,6 +67,10 @@ struct Data {
 	/* Graphics thread only. */
 	gs_texture_t *textures[PieceCount] = {};
 	float tops[PieceCount] = {};
+	float cardTop = 0.0f, cardBottom = 0.0f, buttonWidth = 0.0f, buttonHeight = 0.0f;
+
+	/* The webcam's visible shape on the canvas, for the ring round it (guarded by mutex); 0 = no ring. */
+	float camRadius = 0.0f, camCorner = 0.0f;
 
 	/* UI thread only. */
 	QString camName; /* empty = the webcam chosen in Zoominator's settings */
@@ -77,9 +82,8 @@ struct Data {
 	obs_hotkey_id hotkey = OBS_INVALID_HOTKEY_ID;
 };
 
-/* Text centred on as few lines as fit maxWidth, optionally on a button of the given colour. */
-QImage paintText(const QString &family, const QString &text, double pixelSize, double maxWidth, const QColor &ink,
-		 const QColor &box)
+/* Text centred on as few lines as fit maxWidth. */
+QImage paintText(const QString &family, const QString &text, double pixelSize, double maxWidth, const QColor &ink)
 {
 	QFont font(family);
 	font.setPixelSize(std::max(1, (int)std::lround(pixelSize)));
@@ -102,27 +106,19 @@ QImage paintText(const QString &family, const QString &text, double pixelSize, d
 	}
 
 	const double lineHeight = pixelSize * 1.6;
-	const double padX = box.isValid() ? pixelSize * 1.2 : pixelSize * 0.2;
-	const double padY = box.isValid() ? pixelSize * 0.4 : 0.0;
-	const double h = lineHeight * std::max<qsizetype>(1, paths.size()) + 2.0 * padY;
-	/* The button's ends lean like the split overlay's dividing line. */
-	const double lean = box.isValid() ? h * kLean : 0.0;
-	const double w = widest + 2.0 * padX + lean;
+	const double w = widest + pixelSize * 0.4;
+	const double h = lineHeight * std::max<qsizetype>(1, paths.size());
 
 	QImage image((int)std::ceil(w), (int)std::ceil(h), QImage::Format_ARGB32_Premultiplied);
 	image.fill(Qt::transparent);
 	QPainter p(&image);
 	p.setRenderHint(QPainter::Antialiasing);
 	p.setPen(Qt::NoPen);
-	if (box.isValid()) {
-		p.setBrush(box);
-		p.drawPolygon(QPolygonF({{lean, 0.0}, {w, 0.0}, {w - lean, h}, {0.0, h}}));
-	}
 	p.setBrush(ink);
 	for (int i = 0; i < paths.size(); ++i) {
 		const QRectF box = paths[i].boundingRect();
 		p.save();
-		p.translate(w / 2.0 - box.center().x(), padY + lineHeight * (i + 0.5) + metrics.capHeight() / 2.0);
+		p.translate(w / 2.0 - box.center().x(), lineHeight * (i + 0.5) + metrics.capHeight() / 2.0);
 		p.drawPath(paths[i]);
 		p.restore();
 	}
@@ -138,37 +134,6 @@ void camPlace(const Look &look, int cw, int ch, double &size, double &cx, double
 	cy = ch * look.camY / 100.0;
 }
 
-/* The height, at the middle of the canvas, of the slanted edge below the webcam. */
-double panelEdge(const Look &look, int cw, int ch)
-{
-	double size, cx, cy;
-	camPlace(look, cw, ch, size, cx, cy);
-	return cy + size / 2.0 + std::min(cw, ch) * 0.07;
-}
-
-/* The split overlay's two colours and lean: dark behind the webcam, the accent colour under the message, and a
- * thin stripe of it just above the edge. */
-QImage paintBackground(const Look &look, int cw, int ch)
-{
-	const double edge = panelEdge(look, cw, ch);
-	const double rise = cw * 0.5 * kLean;
-	const double base = std::min(cw, ch);
-	QImage image(cw, ch, QImage::Format_ARGB32_Premultiplied);
-	image.fill(look.background);
-	QPainter p(&image);
-	p.setRenderHint(QPainter::Antialiasing);
-	p.setPen(Qt::NoPen);
-	p.setBrush(look.accent);
-	p.drawPolygon(QPolygonF(
-		{{0.0, edge + rise}, {(double)cw, edge - rise}, {(double)cw, (double)ch}, {0.0, (double)ch}}));
-	const double low = edge - base * 0.018;
-	const double high = low - base * 0.010;
-	p.drawPolygon(QPolygonF(
-		{{0.0, high + rise}, {(double)cw, high - rise}, {(double)cw, low - rise}, {0.0, low + rise}}));
-	p.end();
-	return image.convertToFormat(QImage::Format_ARGB32);
-}
-
 /* Paints and uploads everything. Caller holds d->mutex and is on the graphics thread. */
 void buildTextures(Data *d, int cw, int ch)
 {
@@ -181,23 +146,26 @@ void buildTextures(Data *d, int cw, int ch)
 	bfree(path);
 
 	const double base = std::min(cw, ch);
-	const double maxWidth = cw * 0.80;
+	const double maxWidth = cw * 0.74;
 	QImage images[PieceCount];
-	images[Background] = paintBackground(look, cw, ch);
-	/* The message sits on the accent colour, the button reverses it. */
-	const QColor onAccent = look.accent.lightness() > 120 ? QColor(16, 16, 16) : QColor(Qt::white);
 	if (!look.headline.isEmpty())
-		images[Headline] = paintText(black, look.headline, base * 0.064, maxWidth, onAccent, QColor());
-	if (!look.line.isEmpty()) {
-		images[Line] = paintText(bold, look.line, base * 0.040, maxWidth, onAccent, QColor());
+		images[Headline] = paintText(black, look.headline, base * 0.058, maxWidth, look.ink);
+	QColor soft = look.ink;
+	soft.setAlpha(215);
+	if (!look.line.isEmpty())
+		images[Line] = paintText(bold, look.line, base * 0.036, maxWidth, soft);
+	if (!look.button.isEmpty()) {
+		const QColor onAccent = look.accent.lightness() > 120 ? QColor(16, 16, 20) : QColor(Qt::white);
+		images[Button] = paintText(black, look.button, base * 0.042, maxWidth, onAccent);
 	}
-	if (!look.button.isEmpty())
-		images[Button] = paintText(black, look.button, base * 0.046, maxWidth, look.ink, look.background);
 	if (!look.handle.isEmpty())
-		images[Handle] = paintText(bold, look.handle, base * 0.034, maxWidth, onAccent, QColor());
+		images[Handle] = paintText(bold, look.handle, base * 0.030, maxWidth, soft);
 
-	/* Below the edge even where it is lowest under the text. */
-	double y = panelEdge(look, cw, ch) + maxWidth * 0.5 * kLean + base * 0.015;
+	/* The pieces are stacked inside a card below the webcam. */
+	double size, cx, cy;
+	camPlace(look, cw, ch, size, cx, cy);
+	d->cardTop = (float)(cy + size / 2.0 + base * 0.065);
+	double y = d->cardTop + base * 0.035;
 	for (int i = 0; i < PieceCount; ++i) {
 		gs_texture_destroy(d->textures[i]);
 		d->textures[i] = nullptr;
@@ -206,13 +174,18 @@ void buildTextures(Data *d, int cw, int ch)
 		const uint8_t *bits = images[i].constBits();
 		d->textures[i] = gs_texture_create((uint32_t)images[i].width(), (uint32_t)images[i].height(), GS_BGRA,
 						   1, &bits, 0);
-		if (i == Background) {
-			d->tops[i] = 0.0f;
-		} else {
-			d->tops[i] = (float)y;
-			y += images[i].height() + base * (i == Line ? 0.030 : i == Button ? 0.022 : 0.008);
+		double height = images[i].height();
+		if (i == Button) {
+			d->buttonWidth = (float)(images[i].width() + base * 0.09);
+			d->buttonHeight = (float)(base * 0.100);
+			y += base * 0.022;
+			height = d->buttonHeight;
 		}
+		/* The middle of the piece, as its top edge. */
+		d->tops[i] = (float)(y + (height - images[i].height()) / 2.0);
+		y += height + base * (i == Button ? 0.018 : 0.006);
 	}
+	d->cardBottom = (float)(y + base * 0.030);
 	d->canvasW = cw;
 	d->canvasH = ch;
 	d->dirty = false;
@@ -300,6 +273,10 @@ void show(Data *d)
 		const float sh = camSource ? (float)obs_source_get_height(camSource) : 0.0f;
 		obs_source_release(camSource);
 
+		{
+			std::lock_guard<std::mutex> lock(d->mutex);
+			d->camRadius = 0.0f;
+		}
 		obs_video_info ovi = {};
 		if (cam && sw >= 1.0f && sh >= 1.0f && obs_get_video_info(&ovi)) {
 			obs_sceneitem_addref(cam);
@@ -331,6 +308,19 @@ void show(Data *d)
 			obs_sceneitem_set_scale(cam, &scale);
 			obs_sceneitem_set_pos(cam, &pos);
 			obs_sceneitem_set_order(cam, OBS_ORDER_MOVE_TOP);
+
+			/* Zoominator's webcam ring draws its circle smaller than the picture, to leave
+			 * room for its own ring and glow; the ring of light goes round what is seen. */
+			const auto &ring = ZoominatorController::instance().cam;
+			if (ring.ringEnabled && name == ring.sourceName) {
+				const float half = 0.5f * std::min(sw, sh);
+				const float want = (float)(ring.ringPx + ring.glowPx);
+				const float pad = std::min(want, half * 0.6f);
+				const float edge = want > 0.0f ? pad / want * (float)ring.ringPx : 0.0f;
+				std::lock_guard<std::mutex> lock(d->mutex);
+				d->camRadius = (half - pad + edge) * s;
+				d->camCorner = (float)std::clamp(ring.cornerPct, 0, 100) / 100.0f;
+			}
 		}
 		/* The halves are still opening over the new picture. */
 		for (obs_sceneitem_t *split : splits)
@@ -462,6 +452,19 @@ void *create(obs_data_t *settings, obs_source_t *source)
 	auto *d = new Data();
 	d->context = source;
 	d->effect = effect;
+	char *glassPath = obs_module_file("outro.effect");
+	obs_enter_graphics();
+	d->glass = glassPath ? gs_effect_create_from_file(glassPath, nullptr) : nullptr;
+	obs_leave_graphics();
+	bfree(glassPath);
+	if (!d->glass) {
+		obs_log(LOG_WARNING, "[Zoominator] outro: glass shader failed to load");
+		obs_enter_graphics();
+		gs_effect_destroy(effect);
+		obs_leave_graphics();
+		delete d;
+		return nullptr;
+	}
 	d->pImage = gs_effect_get_param_by_name(effect, "image");
 	d->pOpacity = gs_effect_get_param_by_name(effect, "opacity");
 	d->hotkey = obs_hotkey_register_source(source, "zoominator_outro.toggle", obs_module_text("Outro.Toggle"),
@@ -485,6 +488,8 @@ void destroy(void *data)
 	for (gs_texture_t *texture : d->textures)
 		gs_texture_destroy(texture);
 	gs_effect_destroy(d->effect);
+	gs_effect_destroy(d->glass);
+	zoominator_glass::release(d->backdrop);
 	obs_leave_graphics();
 	delete d;
 }
@@ -493,6 +498,49 @@ void destroy(void *data)
 void removed(void *param, calldata_t *)
 {
 	hide(static_cast<Data *>(param));
+}
+
+/* What every shape of a frame shares. */
+struct Frame {
+	int cw = 0, ch = 0;
+	float time = 0.0f, shine = -1.0f;
+	vec4 night, light;
+	gs_texture_t *frosted = nullptr;
+};
+
+/* One technique of outro.effect over the whole canvas, shaped as a rounded rectangle. OBS forgets an effect's
+ * values after each draw, so all of them are set every time. */
+void drawShape(Data *d, const Frame &f, const char *technique, float x, float y, float halfW, float halfH, float corner,
+	       float opacity)
+{
+	const auto param = [d](const char *name) {
+		return gs_effect_get_param_by_name(d->glass, name);
+	};
+	vec2 canvas, center, half;
+	vec2_set(&canvas, (float)f.cw, (float)f.ch);
+	vec2_set(&center, x, y);
+	vec2_set(&half, halfW, halfH);
+	gs_effect_set_vec2(param("canvas"), &canvas);
+	gs_effect_set_vec4(param("night_color"), &f.night);
+	gs_effect_set_vec4(param("glow_color"), &f.light);
+	gs_effect_set_float(param("time"), f.time);
+	gs_effect_set_float(param("shine"), f.shine);
+	gs_effect_set_float(param("has_blur"), f.frosted ? 1.0f : 0.0f);
+	if (f.frosted)
+		gs_effect_set_texture(param("tex_blur"), f.frosted);
+	gs_effect_set_vec2(param("center"), &center);
+	gs_effect_set_vec2(param("half_size"), &half);
+	gs_effect_set_float(param("corner"), corner);
+	gs_effect_set_float(param("opacity"), opacity);
+	while (gs_effect_loop(d->glass, technique))
+		gs_draw_sprite(nullptr, 0, f.cw, f.ch);
+}
+
+/* How far along a piece is, from 0 to 1, starting at "start" seconds; fast at first, then settling. */
+double arrived(double age, double start)
+{
+	const double k = 1.0 - std::clamp((age - start) / 0.5, 0.0, 1.0);
+	return 1.0 - k * k * k;
 }
 
 void render(void *data, gs_effect_t *)
@@ -504,38 +552,80 @@ void render(void *data, gs_effect_t *)
 		return;
 	const int cw = (int)ovi.base_width;
 	const int ch = (int)ovi.base_height;
+	float camRadius, camCorner;
+	QColor background, accent;
+	double camX, camY, camSize;
 	{
 		std::lock_guard<std::mutex> lock(d->mutex);
 		if (d->dirty || d->canvasW != cw || d->canvasH != ch)
 			buildTextures(d, cw, ch);
+		camRadius = d->camRadius;
+		camCorner = d->camCorner;
+		background = d->look.background;
+		accent = d->look.accent;
+		camPlace(d->look, cw, ch, camSize, camX, camY);
 	}
 
 	const double age = (double)(os_gettime_ns() - since) / 1.0e9;
 	const bool previous = gs_framebuffer_srgb_enabled();
 	gs_enable_framebuffer_srgb(true);
+	/* Frost what the outro covers, read before anything of it is drawn. */
+	gs_texture_t *frosted =
+		zoominator_glass::blurred(d->backdrop, gs_get_render_target(), (uint32_t)cw, (uint32_t)ch);
 	gs_blend_state_push();
 	gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
+
+	const auto color = [](const QColor &c) {
+		vec4 v;
+		vec4_from_rgba_srgb(&v, 0xFF000000u | (uint32_t)c.red() | ((uint32_t)c.green() << 8) |
+						((uint32_t)c.blue() << 16));
+		return v;
+	};
+	Frame frame;
+	frame.cw = cw;
+	frame.ch = ch;
+	frame.time = (float)age;
+	frame.night = color(background);
+	frame.light = color(accent);
+	frame.frosted = frosted;
+
+	const float unit = (float)std::min(cw, ch) / 1080.0f;
+	drawShape(d, frame, "Backdrop", 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f);
+
+	const float ringIn = (float)arrived(age, 0.9);
+	if (camRadius > 0.0f && ringIn > 0.0f) {
+		const float r = camRadius + 14.0f * unit;
+		drawShape(d, frame, "Ring", (float)camX, (float)camY, r, r, r * camCorner, ringIn);
+	}
+
+	const float cardIn = (float)arrived(age, 0.85);
+	const float cardRise = (1.0f - cardIn) * 90.0f * unit;
+	if (cardIn > 0.0f)
+		drawShape(d, frame, "Card", cw / 2.0f, (d->cardTop + d->cardBottom) / 2.0f + cardRise, cw * 0.42f,
+			  (d->cardBottom - d->cardTop) / 2.0f, 40.0f * unit, cardIn);
+
 	for (int i = 0; i < PieceCount; ++i) {
 		gs_texture_t *texture = d->textures[i];
 		if (!texture)
 			continue;
-		/* The background is there at once; the message follows, one piece after another, once the
-		 * halves have opened. */
-		const double k = i == Background ? 1.0 : std::clamp((age - 0.75 - 0.22 * i) / 0.45, 0.0, 1.0);
-		if (k <= 0.0)
+		/* One piece after another, riding up with the card. */
+		const float k = (float)arrived(age, 1.1 + 0.16 * i);
+		if (k <= 0.0f)
 			continue;
-		const double rise = ch * 0.025 * std::pow(1.0 - k, 3.0);
+		const float rise = cardRise + (1.0f - k) * 36.0f * unit;
 		const uint32_t w = gs_texture_get_width(texture);
 		const uint32_t h = gs_texture_get_height(texture);
-		/* The button breathes a little, to draw the eye. */
-		const float pulse = i == Button && k >= 1.0 ? 1.0f + 0.025f * (float)(0.5 - 0.5 * std::cos(age * 4.0))
-							    : 1.0f;
+		if (i == Button) {
+			/* The glint crosses every two seconds. */
+			const double cycle = std::fmod(std::max(0.0, age - 2.4), 2.0) / 0.7;
+			frame.shine = age > 2.4 ? (float)(cycle * 1.4 - 0.2) : -1.0f;
+			drawShape(d, frame, "Button", cw / 2.0f, d->tops[i] + h / 2.0f + rise, d->buttonWidth / 2.0f,
+				  d->buttonHeight / 2.0f, d->buttonHeight * 0.26f, k);
+		}
 		gs_effect_set_texture_srgb(d->pImage, texture);
-		gs_effect_set_float(d->pOpacity, (float)k);
+		gs_effect_set_float(d->pOpacity, k);
 		gs_matrix_push();
-		gs_matrix_translate3f(cw / 2.0f, d->tops[i] + h / 2.0f + (float)rise, 0.0f);
-		gs_matrix_scale3f(pulse, pulse, 1.0f);
-		gs_matrix_translate3f(-(float)w / 2.0f, -(float)h / 2.0f, 0.0f);
+		gs_matrix_translate3f(std::round((cw - (float)w) / 2.0f), d->tops[i] + rise, 0.0f);
 		while (gs_effect_loop(d->effect, "Draw"))
 			gs_draw_sprite(texture, 0, w, h);
 		gs_matrix_pop();
@@ -597,7 +687,7 @@ obs_properties_t *properties(void *data)
 	obs_properties_add_int_slider(props, "cam_size", obs_module_text("Outro.CamSize"), 30, 90, 1);
 	obs_properties_add_int_slider(props, "cam_y", obs_module_text("Outro.CamY"), 15, 70, 1);
 	obs_properties_add_color(props, "background", obs_module_text("Outro.Background"));
-	obs_properties_add_color(props, "ink", obs_module_text("Outro.ButtonInk"));
+	obs_properties_add_color(props, "ink", obs_module_text("Title.Ink"));
 	obs_properties_add_color(props, "accent", obs_module_text("Title.Accent"));
 	obs_properties_add_text(props, "hint", obs_module_text("Outro.Hint"), OBS_TEXT_INFO);
 	return props;
