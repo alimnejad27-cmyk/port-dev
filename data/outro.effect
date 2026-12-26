@@ -1,0 +1,175 @@
+// Zoominator outro: the frosted backdrop, the glass card, the light ring round the webcam and the button. All are
+// drawn over the whole canvas; the output is premultiplied. Colours are mixed as they look (gamma) and turned
+// linear for the output. The glass and its lights match split_transition.effect.
+
+uniform float4x4 ViewProj;
+uniform texture2d tex_blur; // a blurred copy of what the outro covers
+uniform float has_blur;
+uniform float2 canvas;      // pixels
+uniform float time;         // seconds since the outro appeared
+uniform float opacity;
+uniform float4 night_color; // linear
+uniform float4 glow_color;  // the accent colour, linear
+uniform float2 center;      // of the shape being drawn, pixels
+uniform float2 half_size;   // pixels
+uniform float corner;       // corner radius, pixels
+uniform float shine;        // where the glint is across the button, 0..1; outside = none
+
+sampler_state tex_sampler {
+	Filter   = Linear;
+	AddressU = Clamp;
+	AddressV = Clamp;
+};
+
+struct VertData {
+	float4 pos : POSITION;
+	float2 uv  : TEXCOORD0;
+};
+
+VertData VSDefault(VertData vert_in)
+{
+	VertData vert_out;
+	vert_out.pos = mul(float4(vert_in.pos.xyz, 1.0), ViewProj);
+	vert_out.uv = vert_in.uv;
+	return vert_out;
+}
+
+float3 ToGamma(float3 c)
+{
+	return pow(max(c, float3(0.0, 0.0, 0.0)), float3(1.0 / 2.2, 1.0 / 2.2, 1.0 / 2.2));
+}
+
+float3 ToLinear(float3 c)
+{
+	return pow(max(c, float3(0.0, 0.0, 0.0)), float3(2.2, 2.2, 2.2));
+}
+
+float3 Screen(float3 a, float3 b)
+{
+	return float3(1.0, 1.0, 1.0) - (float3(1.0, 1.0, 1.0) - a) * (float3(1.0, 1.0, 1.0) - b);
+}
+
+float Blob(float2 uv, float2 at, float radius)
+{
+	float2 d = float2(uv.x - at.x, (uv.y - at.y) * canvas.y / canvas.x) / radius;
+	return exp(-2.4 * dot(d, d));
+}
+
+float3 Lights(float2 uv)
+{
+	float3 a = ToGamma(glow_color.rgb) * Blob(uv, float2(0.75 + 0.12 * sin(time * 0.9), 0.30 + 0.08 * cos(time * 1.17)), 0.55);
+	float3 b = float3(0.27, 0.43, 1.0) * Blob(uv, float2(0.20 + 0.12 * sin(time * 0.7 + 2.0), 0.68 + 0.08 * cos(time * 0.91 + 2.0)), 0.65);
+	float3 c = float3(1.0, 0.31, 0.51) * Blob(uv, float2(0.80 + 0.12 * sin(time * 1.1 + 4.0), 0.88 + 0.08 * cos(time * 1.43 + 4.0)), 0.42);
+	return Screen(Screen(a * 0.48, b * 0.48), c * 0.48);
+}
+
+// The frosted picture at a place on the screen, gamma.
+float3 Frost(float2 uv)
+{
+	float3 night = ToGamma(night_color.rgb);
+	float3 behind = has_blur > 0.5 ? ToGamma(tex_blur.Sample(tex_sampler, uv).rgb) : night;
+	float3 c = lerp(behind, night, 0.76);
+	c = Screen(c, Lights(uv));
+	float grain = frac(sin(dot(uv, float2(12.9898, 78.233))) * 43758.5453);
+	return saturate(c + (grain - 0.5) * 0.016);
+}
+
+// Distance to the rounded rectangle: negative inside.
+float Box(float2 p)
+{
+	float2 q = abs(p - center) - (half_size - corner);
+	return length(max(q, float2(0.0, 0.0))) + min(max(q.x, q.y), 0.0) - corner;
+}
+
+float4 Out(float3 gamma_color, float a)
+{
+	a *= opacity;
+	return float4(ToLinear(gamma_color) * a, a);
+}
+
+float4 PSBackdrop(VertData vert_in) : TARGET
+{
+	return Out(Frost(vert_in.uv), 1.0);
+}
+
+// A pane of glass with a soft shadow round it and a hairline that catches the light at the top.
+float4 PSCard(VertData vert_in) : TARGET
+{
+	float2 p = vert_in.uv * canvas;
+	float d = Box(p);
+	float inside = saturate(0.5 - d);
+	float unit = min(canvas.x, canvas.y) / 1080.0;
+	float shadow = 0.35 * exp(-max(d, 0.0) / (34.0 * unit)) * (1.0 - inside);
+	float3 glass = lerp(Frost(vert_in.uv), float3(1.0, 1.0, 1.0), 0.09);
+	float height = saturate((p.y - center.y) / max(2.0 * half_size.y, 1.0) + 0.5);
+	float line_a = saturate(1.6 * unit - abs(d + 1.6 * unit)) * (0.75 - 0.55 * height);
+	glass = lerp(glass, float3(1.0, 1.0, 1.0), line_a);
+	float a = inside + shadow;
+	return Out(glass * inside / max(a, 0.001), a);
+}
+
+// The turning ring of light round the webcam; the webcam is drawn over the middle of it.
+float4 PSRing(VertData vert_in) : TARGET
+{
+	float2 p = vert_in.uv * canvas;
+	float d = Box(p);
+	float unit = min(canvas.x, canvas.y) / 1080.0;
+	float angle = atan2(p.y - center.y, p.x - center.x) - time * 1.2;
+	float3 rc = lerp(float3(0.27, 0.43, 1.0), ToGamma(glow_color.rgb), 0.5 + 0.5 * sin(angle));
+	float core = saturate(3.5 * unit - abs(d) + 0.5);
+	float halo = 0.55 * exp(-abs(d) / (20.0 * unit));
+	return Out(rc, saturate(core + halo * (1.0 - core)));
+}
+
+// The call to action: the accent colour with a breathing glow and, now and then, a glint.
+float4 PSButton(VertData vert_in) : TARGET
+{
+	float2 p = vert_in.uv * canvas;
+	float d = Box(p);
+	float inside = saturate(0.5 - d);
+	float unit = min(canvas.x, canvas.y) / 1080.0;
+	float3 accent = ToGamma(glow_color.rgb);
+	float glow = (0.40 + 0.25 * sin(time * 4.0)) * exp(-max(d, 0.0) / (22.0 * unit)) * (1.0 - inside);
+	float across = (p.x - center.x + half_size.x) / max(2.0 * half_size.x, 1.0);
+	float lean = (p.y - center.y) / max(2.0 * half_size.x, 1.0) * 0.6;
+	float glint = 0.65 * exp(-pow((across + lean - shine) / 0.06, 2.0));
+	float3 fill = lerp(accent, float3(1.0, 1.0, 1.0), saturate(glint));
+	float a = inside + glow;
+	return Out((fill * inside + accent * glow) / max(a, 0.001), a);
+}
+
+technique Backdrop
+{
+	pass
+	{
+		vertex_shader = VSDefault(vert_in);
+		pixel_shader  = PSBackdrop(vert_in);
+	}
+}
+
+technique Card
+{
+	pass
+	{
+		vertex_shader = VSDefault(vert_in);
+		pixel_shader  = PSCard(vert_in);
+	}
+}
+
+technique Ring
+{
+	pass
+	{
+		vertex_shader = VSDefault(vert_in);
+		pixel_shader  = PSRing(vert_in);
+	}
+}
+
+technique Button
+{
+	pass
+	{
+		vertex_shader = VSDefault(vert_in);
+		pixel_shader  = PSButton(vert_in);
+	}
+}
