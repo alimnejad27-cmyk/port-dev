@@ -53,6 +53,8 @@ constexpr uint32_t kSoundChannel[kSounds] = {55, 56, 57};
 /* When the hit and the opening sound start, in seconds of the reference timing. */
 constexpr float kHitAt = 0.90f;
 constexpr float kOpenAt = 1.78f;
+/* Where the overlay stops when it is told to stay: closed, the words in place and the jolt over. */
+constexpr float kHoldAt = 1.40f;
 /* When the halves are seen to meet: the jolt starts here. */
 constexpr float kImpactAt = 0.92f;
 
@@ -137,8 +139,12 @@ struct Data {
 	std::atomic<bool> playRequested{false};
 	std::atomic<float> progress{-1.0f}; /* 0..1 while playing, -1 when idle; written by videoTick */
 	std::atomic<int> durationMs{2730};
-	double elapsed = 0.0; /* seconds, graphics thread only */
+	std::atomic<bool> holdRequested{false};
+	std::atomic<float> heldFor{0.0f}; /* seconds spent closed; the lights keep drifting meanwhile */
+	bool holding = false;             /* stay closed until asked again; graphics thread only */
+	double elapsed = 0.0;             /* seconds, graphics thread only */
 	obs_hotkey_id hotkey = OBS_INVALID_HOTKEY_ID;
+	obs_hotkey_id holdHotkey = OBS_INVALID_HOTKEY_ID;
 };
 
 /* The word as an outline, baseline at y = 0. */
@@ -496,7 +502,7 @@ void renderHalves(Data *d, gs_texture_t *a, gs_texture_t *b, float t, uint32_t c
 	gs_effect_set_float(d->pHasBlur, frosted ? 1.0f : 0.0f);
 	if (frosted)
 		gs_effect_set_texture(d->pBlurred, frosted);
-	gs_effect_set_float(d->pTime, seconds);
+	gs_effect_set_float(d->pTime, seconds + (a ? 0.0f : d->heldFor.load()));
 	gs_effect_set_float(d->pAspect, (float)cy / (float)cx);
 	gs_effect_set_float(d->pPixel, 1.0f / (float)cx);
 	/* The words hop up into place one after the other while their halves arrive. */
@@ -648,6 +654,20 @@ void overlayHotkey(void *data, obs_hotkey_id, obs_hotkey_t *, bool pressed)
 		d->playRequested = true;
 }
 
+void overlayHoldHotkey(void *data, obs_hotkey_id, obs_hotkey_t *, bool pressed)
+{
+	auto *d = static_cast<Data *>(data);
+	if (pressed && obs_source_active(d->context))
+		d->holdRequested = true;
+}
+
+bool overlayHoldClicked(obs_properties_t *, obs_property_t *, void *data)
+{
+	if (data)
+		static_cast<Data *>(data)->holdRequested = true;
+	return false;
+}
+
 bool overlayPlayClicked(obs_properties_t *, obs_property_t *, void *data)
 {
 	if (data)
@@ -669,6 +689,9 @@ void *overlayCreate(obs_data_t *settings, obs_source_t *source)
 	if (d)
 		d->hotkey = obs_hotkey_register_source(source, "zoominator_split_overlay.play",
 						       obs_module_text("Split.Play"), overlayHotkey, d);
+	if (d)
+		d->holdHotkey = obs_hotkey_register_source(source, "zoominator_split_overlay.hold",
+							   obs_module_text("Split.Hold"), overlayHoldHotkey, d);
 	return d;
 }
 
@@ -677,6 +700,8 @@ void overlayDestroy(void *data)
 	auto *d = static_cast<Data *>(data);
 	if (d->hotkey != OBS_INVALID_HOTKEY_ID)
 		obs_hotkey_unregister(d->hotkey);
+	if (d->holdHotkey != OBS_INVALID_HOTKEY_ID)
+		obs_hotkey_unregister(d->holdHotkey);
 	destroy(d);
 }
 
@@ -684,8 +709,12 @@ void overlayTick(void *data, float seconds)
 {
 	auto *d = static_cast<Data *>(data);
 	const bool idle = d->progress.load() < 0.0f;
-	/* A press while it is already playing is ignored. */
-	if (d->playRequested.exchange(false) && idle) {
+	const bool play = d->playRequested.exchange(false);
+	const bool hold = d->holdRequested.exchange(false);
+	/* While it is playing or held, only the hold request counts: it lets a held overlay go. */
+	if ((play || hold) && idle) {
+		d->holding = hold;
+		d->heldFor = 0.0f;
 		d->elapsed = 0.0;
 		d->progress = 0.0f;
 		queueSounds(d);
@@ -693,8 +722,16 @@ void overlayTick(void *data, float seconds)
 	}
 	if (idle)
 		return;
+	if (hold)
+		d->holding = false;
+	const double length = std::max(1, d->durationMs.load()) / 1000.0;
+	const double stop = length * kHoldAt / kLength;
 	d->elapsed += seconds;
-	const double t = d->elapsed * 1000.0 / std::max(1, d->durationMs.load());
+	if (d->holding && d->elapsed > stop) {
+		d->heldFor = d->heldFor.load() + (float)(d->elapsed - stop);
+		d->elapsed = stop;
+	}
+	const double t = d->elapsed / length;
 	d->progress = t >= 1.0 ? -1.0f : (float)t;
 }
 
@@ -724,6 +761,7 @@ obs_properties_t *overlayProperties(void *data)
 {
 	obs_properties_t *props = properties(data);
 	obs_properties_add_button2(props, "play", obs_module_text("Split.Play"), overlayPlayClicked, data);
+	obs_properties_add_button2(props, "hold", obs_module_text("Split.Hold"), overlayHoldClicked, data);
 	obs_properties_add_text(props, "hotkey_hint", obs_module_text("Split.HotkeyHint"), OBS_TEXT_INFO);
 	return props;
 }
