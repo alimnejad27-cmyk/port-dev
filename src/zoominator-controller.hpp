@@ -517,6 +517,7 @@ public:
 	/* Countdown before recording (zoominator-countdown.cpp). Main thread only, except the hotkey id. */
 	void startCountdownRecording();
 	obs_hotkey_id countdownHotkeyId = OBS_INVALID_HOTKEY_ID;
+	obs_hotkey_id pauseHotkeyId = OBS_INVALID_HOTKEY_ID;
 
 private:
 	void cancelCountdown();

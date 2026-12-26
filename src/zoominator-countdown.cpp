@@ -157,8 +157,23 @@ static void countdown_hotkey_cb(void *data, obs_hotkey_id, obs_hotkey_t *, bool 
 	auto *ctl = static_cast<ZoominatorController *>(data);
 	if (!pressed || !ctl)
 		return;
-	/* Called on OBS's hotkey thread. */
-	QMetaObject::invokeMethod(ctl, [ctl]() { ctl->startCountdownRecording(); }, Qt::QueuedConnection);
+	/* Called on OBS's hotkey thread. One key both starts (with the countdown) and stops. */
+	QMetaObject::invokeMethod(
+		ctl,
+		[ctl]() {
+			if (obs_frontend_recording_active())
+				obs_frontend_recording_stop();
+			else
+				ctl->startCountdownRecording();
+		},
+		Qt::QueuedConnection);
+}
+
+static void pause_hotkey_cb(void *, obs_hotkey_id, obs_hotkey_t *, bool pressed)
+{
+	/* OBS ignores this if the recording's encoder cannot pause. */
+	if (pressed && obs_frontend_recording_active())
+		obs_frontend_recording_pause(!obs_frontend_recording_paused());
 }
 
 static void countdown_save_cb(obs_data_t *saveData, bool saving, void *data)
@@ -166,14 +181,20 @@ static void countdown_save_cb(obs_data_t *saveData, bool saving, void *data)
 	auto *ctl = static_cast<ZoominatorController *>(data);
 	if (!ctl || ctl->countdownHotkeyId == OBS_INVALID_HOTKEY_ID)
 		return;
-	if (saving) {
-		obs_data_array_t *arr = obs_hotkey_save(ctl->countdownHotkeyId);
-		obs_data_set_array(saveData, "zoominator_countdown_hotkey", arr);
-		obs_data_array_release(arr);
-	} else {
-		obs_data_array_t *arr = obs_data_get_array(saveData, "zoominator_countdown_hotkey");
-		obs_hotkey_load(ctl->countdownHotkeyId, arr);
-		obs_data_array_release(arr);
+	const std::pair<const char *, obs_hotkey_id> keys[] = {
+		{"zoominator_countdown_hotkey", ctl->countdownHotkeyId},
+		{"zoominator_pause_hotkey", ctl->pauseHotkeyId},
+	};
+	for (const auto &[name, id] : keys) {
+		if (saving) {
+			obs_data_array_t *arr = obs_hotkey_save(id);
+			obs_data_set_array(saveData, name, arr);
+			obs_data_array_release(arr);
+		} else {
+			obs_data_array_t *arr = obs_data_get_array(saveData, name);
+			obs_hotkey_load(id, arr);
+			obs_data_array_release(arr);
+		}
 	}
 }
 
@@ -183,6 +204,8 @@ void ZoominatorController::registerCountdownHotkey()
 		return;
 	countdownHotkeyId = obs_hotkey_register_frontend(
 		"zoominator.countdown_record", obs_module_text("Hotkey.StartCountdown"), countdown_hotkey_cb, this);
+	pauseHotkeyId = obs_hotkey_register_frontend("zoominator.pause_record",
+						     obs_module_text("Hotkey.PauseRecording"), pause_hotkey_cb, this);
 	obs_frontend_add_save_callback(countdown_save_cb, this);
 }
 
@@ -195,5 +218,7 @@ void ZoominatorController::unregisterCountdownHotkey()
 		return;
 	obs_frontend_remove_save_callback(countdown_save_cb, this);
 	obs_hotkey_unregister(countdownHotkeyId);
+	obs_hotkey_unregister(pauseHotkeyId);
 	countdownHotkeyId = OBS_INVALID_HOTKEY_ID;
+	pauseHotkeyId = OBS_INVALID_HOTKEY_ID;
 }
